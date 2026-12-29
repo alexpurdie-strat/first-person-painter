@@ -129,6 +129,9 @@ export class ColorPass {
               float line=1.-abs(vnoise(P*vec2(1.9,3.4)+slope*.10+vec2(wave*.10,wave*.17))*2.-1.), gap=smoothstep(.50,.70,vnoise(P*.8-wave*.05+5.)); c=mix(c,vec3(.95,.98,.96),smoothstep(.93,.985,line)*gap*(.35+.55*lit)*(1.-smoothstep(9.,30.,away))); // light on the ripples
               float dark=1.-abs(vnoise(P*vec2(1.6,2.9)+slope*.08-vec2(wave*.08,-wave*.12)+40.)*2.-1.); c*=1.-.26*smoothstep(.93,.985,dark)*(1.-gap)*(1.-smoothstep(9.,30.,away)); }
             else c=mix(vec3(.36,.66,.82),vec3(.90,.97,.98),smoothstep(.40,.62,vnoise(vec2((vP.x+vP.z)*26.,vP.y*3.+wave*4.5))))*(.72+.30*lit); // falling water
+            if(vA>1.05){ float f=vA-1.; // a great fall: broad ribbons that open into white, and froth where it lands
+              if(!still){ float u=vP.x+vP.z, r=vnoise(vec2(u*2.2,vP.y*.35+wave*1.1))*.55+vnoise(vec2(u*6.5,vP.y*.8+wave*2.3))*.45; c=mix(vec3(.30,.62,.80),vec3(.95,.99,.98),smoothstep(.62-.42*f,.72-.36*f,r+f*.12))*mix(vec3(.80,.86,.96),vec3(1.),lit); }
+              else c=mix(vec3(.80,.92,.96),vec3(.98,1.,.99),smoothstep(.35,.6,vnoise(P*4.+wave*.8)))*mix(vec3(.82,.88,.97),vec3(1.),lit); }
 #endif
             c*=mix(vec3(.50,.44,.62),vec3(1),smoothstep(.0,.62,vA));
             float air=(1.-exp(-max(0.,away-(under>.5?.9:6.))*haze.w))*mix(1.,.55,smoothstep(0.,14.,vP.y)*step(under,.5)); c=mix(c,haze.rgb,clamp(air,0.,.82)*max(enter,under)); // the page keeps its clear colors; distance softens once you are there

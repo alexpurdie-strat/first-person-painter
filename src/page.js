@@ -8,7 +8,8 @@ const mat = (uniforms, f) => new FullScreenQuad(new THREE.ShaderMaterial({ glslV
 
 // Lays paint and ink on paper. Pigment filters light through to the paper, so thin washes glow. Colors are plain sRGB.
 export class Page {
-  constructor(s) {
+  // openings: pages that hang in archways, as in the first game. They need seven more pictures at once, and some phones only allow 13 in all, so a game without them leaves them out.
+  constructor(s, { openings = true } = {}) {
     this.s = s;
     this.sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });      // paper relief, light, drift, page edge
     this.drift = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });      // where paint wanders and pools
@@ -18,12 +19,15 @@ export class Page {
       void main(){ vec2 p=vUv*page; o=vec4(fbm(p/16.),fbm(p/16.+50.),fbm(p/75.+20.),vnoise(p/38.+5.)*.6+vnoise(p/15.+15.)*.4); }`);
     this.quad = mat({ glowMap: { value: null }, glow: { value: 0 }, glowColor: { value: srgb(s.nudge.color) }, surf: { value: null }, ink: { value: null }, color: { value: null }, sim: { value: null }, sheet: { value: this.sheet.texture }, drift: { value: this.drift.texture }, page: { value: new THREE.Vector2() },
       paper: { value: srgb(s.paper.color) }, inkColor: { value: srgb(s.ink.color) }, grain: { value: 0 }, gran: { value: 0 }, enter: { value: 0 }, portal: { value: null }, portalB: { value: null }, fL: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, picB: { value: null }, turn: { value: new THREE.Vector4() }, toScreen: { value: new THREE.Matrix4() }, onB: { value: 0 }, airy: { value: -1 }, fI: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, fW: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, fS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, pic0: { value: null }, pic1: { value: null }, pic2: { value: null }, pic3: { value: null }, frames: { value: 0 }, ratio: { value: 1 }, inv: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, world: { value: 0 }, veil: { value: 0 } }, `
-      uniform sampler2D glowMap; uniform float glow; uniform vec3 glowColor; uniform sampler2D surf,ink,color,sim,sheet,drift; uniform vec2 page; uniform vec3 paper,inkColor; uniform float grain,gran,enter,world,veil,ratio,onB,airy; uniform int frames; uniform sampler2D portal,portalB,pic0,pic1,pic2,pic3,picB; uniform mat4 inv,toScreen; uniform vec3 eye;
+      uniform sampler2D glowMap; uniform float glow; uniform vec3 glowColor; uniform sampler2D surf,ink,color,sim,sheet,drift; uniform vec2 page; uniform vec3 paper,inkColor; uniform float grain,gran,enter,world,veil;
+      #ifdef OPENINGS
+      uniform float ratio,onB,airy; uniform int frames; uniform sampler2D portal,portalB,pic0,pic1,pic2,pic3,picB; uniform mat4 inv,toScreen; uniform vec3 eye;
       uniform mat4 fI[4]; uniform vec4 fW[4],fS[4]; uniform vec2 fL[4]; // each opening: its axes; half width, bottom, height, 1 if arched; where its paper hangs, half the page's height there, eye level, how far drawn in
       uniform vec4 turn; // which opening is active, how far its page has turned, and whether each of the two pages is a live view
       vec3 look(int which, vec2 m, vec4 g, vec4 S, vec2 z, float live){ // one page, at a point on the paper measured from eye level
         if(live>.5){ vec4 q=toScreen*vec4(m.x,m.y+S.z,S.x,1.); vec2 u=q.xy/q.w*.5+.5; return which==4?texture(portalB,u).rgb:texture(portal,u).rgb; }
         vec2 u=m/z+.5, e=min(u,1.-u); if(min(e.x,e.y)<0.) return paper; return which==0?textureGrad(pic0,u,g.xy,g.zw).rgb:which==1?textureGrad(pic1,u,g.xy,g.zw).rgb:which==2?textureGrad(pic2,u,g.xy,g.zw).rgb:which==3?textureGrad(pic3,u,g.xy,g.zw).rgb:textureGrad(picB,u,g.xy,g.zw).rgb; }
+      #endif
       void main(){
         vec4 s=texture(sheet,vUv), d=texture(drift,vUv);
         if(world>.5){ // the sheet's own grain gives way to paper that lies on the surfaces, and its border slides out past the window
@@ -41,6 +45,7 @@ export class Page {
           vec3 t=clamp(k/paper,.02,1.);
           c*=mix(vec3(1.),pow(t,vec3(max(a,0.))),s.a);
         }
+        #ifdef OPENINGS
         if(frames>0){ // paper hanging in an opening, found where each line of sight meets it, so it stays as sharp as the screen
           vec4 f=inv*vec4(vUv*2.-1.,1.,1.); vec3 r=normalize(f.xyz/f.w-eye); vec4 k=texture(color,vUv); vec4 i0=texture(ink,vUv); float plain=smoothstep(.93,.99,min(k.r,k.g)), bare=(1.-smoothstep(0.,.04,k.a))*max(plain,1.-i0.b); int n=clamp(int((plain>.5?1.-k.b:1.-i0.a)*4.+.5),0,frames-1); vec3 haze=clamp(k.rgb/vec3(1.,1.,1.-.25*float(n)),0.,1.); // lamplight drifting in front tints the view
           if(airy>-.5&&bare<1.){ float m=1.; for(int i=0;i<8;i++){ float t=float(i)*.7854; m=min(m,texture(ink,vUv+2.3*vec2(cos(t),sin(t))*px).b); } if(m<.6){ bare=1.; n=int(airy+.5); haze=vec3(1.); } } // no white rim around an opening that stands in the open
@@ -59,11 +64,12 @@ export class Page {
               if(side>.5) a=mix(p,a,.13)*vec3(.965,.935,.885); if(!under){ vec2 rim=h-abs(at); float l=1.-smoothstep(.004,.013,min(rim.x,rim.y)); a=mix(a,inkColor,.75*l); } a*=mix(vec3(.70,.66,.78),vec3(1.),shade); }
             c=mix(c,a*haze,bare); }
         }
+        #endif
         if(glow>0.){ vec3 m=smoothstep(.14,.86,texture(glowMap,vUv+j*px*8.).rgb), e=4.*m*(1.-m); float g=max(e.r,max(e.g,e.b)); g=(.55*g+.45*g*g*g)*(.8+.4*d.w)*(1.-.6*smoothstep(.05,.3,a)); // brightest along the section's edge
           c=mix(c,glowColor*(1.+grain*lit),clamp(g*glow,0.,1.)*s.a); }
         float n=texture(ink,vUv).r*s.a; n*=1.-.22*smoothstep(.52,.80,h);
         c=mix(c,inkColor,n); o=vec4(mix(c,paper*(1.+grain*lit),veil),1.);
-      }`);
+      }`); if (openings) this.quad.material.defines = { OPENINGS: 1 };
   }
   resize(r, ink, color, surf, w, h, scale) {
     this.quad.material.uniforms.surf.value = surf;

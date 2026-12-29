@@ -3,7 +3,7 @@
 //   draw  the same, without waiting               soak  the wall goes wet and the opening soaks through it               now  it is simply there
 // Any number can be on their way or waiting at once, several of them in the same place.
 import { GATES } from './passes.js';
-const run = (t, a, b) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, PATCH = 3.9, FAR = 8.5, NEAR = 9.5; // how far round it goes bare, how far the shapes may change, how close you come before the color runs in
+const run = (t, a, b) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, PATCH = 3.9, FAR = 8.5, NEAR = 7.2; // how far round it goes bare, how far the shapes may change, how close you come before the color runs in
 export const WAYS = ['now', 'soak', 'draw', 'wait'];
 export class Arrivals {
   constructor() { this.list = []; this.lit = new Set(); }
