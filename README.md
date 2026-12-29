@@ -15,8 +15,8 @@ npm run dev
 
 ## Play it online
 
-- https://alexpurdie-strat.github.io/first-person-painter/town.html (the growing world)
-- https://alexpurdie-strat.github.io/first-person-painter/ (the first version)
+- https://alexpurdie-strat.github.io/first-person-painter/ (the growing world)
+- https://alexpurdie-strat.github.io/first-person-painter/first.html (the first version; needs a computer, it is too heavy for most phones)
 
 Every push to `main` builds and publishes it (`.github/workflows/pages.yml`).
 
