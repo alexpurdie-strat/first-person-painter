@@ -83,12 +83,17 @@ Each GLB carries small tiling paint textures (512 px, ink stored apart from colo
 - **Pages on the water** (`finds.js`): a blank page floats in some fountains, wells, stone basins, wild springs and tide pools. Up to four pictures to turn through; coloring one clears the water over what is really down there (lilies and a stone frog, coins and a lost key, a mosaic sun, a drowned village, a sunken temple, a wreck, a tide pool). About five a world, never marked with an arrow; the map gains a dab once you have been there. A fountain runs, and fish come, only after its page is colored.
 - **Water has a bottom:** every pool has real walls and a floor, the ground is cut open round it, and stone ends at the waterline. Reds and corals keep their color underwater; everything else goes green-blue with depth. `tools/find-check.mjs` looks for anything crossing a pool, `tools/find-play.mjs` plays one with a real mouse, `tools/find-look.mjs` photographs it.
 - **The page on a pool is the whole pool:** round, with an uneven edge, never a square sheet laid on top. Turning it sends a ripple across, and the next picture comes in behind it.
+- **Rooms behind doors** (`rooms.js`): some houses have a door and windows of blank paper. Three pictures to turn through, chosen to suit the place: kitchen, bakery, studio, net loft, pottery, inn. Click, the door swings in, color what you see from the doorstep, then walk in.
+- **A room is built to its own house:** same walls, same lean, same door and windows inside and out. You see the real room from the street and the real street from the room. Furniture stands where there is space, and there is always a clear way through.
+- **Behind the house:** a walled garden, a paved yard with washing, or only a window with a view. Never the same answer each time.
+- **Indoor light:** warm, with daylight falling in from the real windows. Each house has its own wall color.
+- Checks: `tools/room-check.mjs` measures the rooms, `tools/room-play.mjs` plays one with a real mouse, `tools/room-where.mjs` counts them over many worlds. Pictures in `qa/rooms.jpg`.
 - **Fog lies over everything unpainted** (`mist.js`): billowing clouds, lavender below and warm white on top, hide a page until you stand right in front of it, then part to the sides. No puff may show a straight edge. A page between houses is a torn sheet with soft shoulders; only arches and gates cut a page straight.
 - **The sea is always on offer** somewhere in the first few choices, unless the world already has one.
 - **Lanes cross water on a stone bridge** with walls on both sides and a cobbled deck. A stream or canal bends toward an older one nearby and joins it, or falls into a gorge as a waterfall. Water that is already there never moves.
 - **Nothing stands in a way:** no tree or bush in a lane, an opening or on a bridge, also when the lane comes later. A fence is one line of posts with rails from post to post. Gate leaves stand clear of walls. Marks on bark lie on the bark.
 - **Pen lines thin out with distance:** the seam between two boards fades once the line would be wider than the board looks; otherwise decks shimmer with a pattern that sticks to the screen.
-- **Phones:** no shader may read more than 13 images at once (`tools/units.mjs`; we stay at 8).
+- **Phones:** no shader may read more than 13 images at once (`tools/units.mjs`; we stay at 8). Sound and New world sit behind the menu, the map is small at top left, and a shaded ring appears wherever a thumb lands (left looks, right walks; the menu swaps them).
 
 ## Avoid
 Pure black or white, glossy highlights, grey shadows, outlines on every edge, neon color, detail that competes with the ink.

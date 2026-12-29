@@ -77,6 +77,12 @@ const THROUGH = /* glsl */`
               float line=1.-abs(vnoise(H*vec2(2.4,4.2)+vec2(wave*.10,wave*.17))*2.-1.); c=mix(c,vec3(.97,.99,.97),smoothstep(.955,.99,line)*smoothstep(.45,.65,vnoise(H*1.1-wave*.06+5.))*.6); }
 #endif
             `;
+// Light in a room: how much of the day reaches here from each opening, and how near the fire is.
+const INSIDE = /* glsl */`
+#ifdef INDOOR
+ { float day=0.; for(int i=0;i<4;i++){ vec3 r=rays[i].xyz-vP; float q=dot(r,r); day+=rays[i].w*(.45+.55*dot(n,r)/sqrt(q+.01))/(1.+q*.16); } vec3 r=warm.xyz-vP; float q=dot(r,r); cosy=warm.w*(.5+.5*dot(n,r)/sqrt(q+.01))/(1.+q*.55); lit=max(lit,clamp(.20+.62*smoothstep(.05,1.15,day)+.42*cosy,0.,.94)); }
+#endif
+`;
 // ---------- animals on legs: hips swing, knees lift, heads nod and graze, tails wag ----------
 const BEAST = /* glsl */`
 #ifdef BEAST
@@ -117,7 +123,9 @@ export class WorldColor extends ColorPass {
     this.none = { mark: { value: null }, markVP: { value: new THREE.Matrix4() }, markZ: { value: new THREE.Vector4() }, hasMark: { value: 0 }, bare: { value: 0 } }; const m = this.sky.material; Object.assign(m.uniforms, this.none, { leaf: this.view.leaf }); m.fragmentShader = paintOn(m.fragmentShader);
     this.sunFarCam = new THREE.OrthographicCamera(-150, 150, 150, -150, 1, 500); Object.assign(this.sun, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 }); this.sun.updateProjectionMatrix(); this.at = [1e9, 0]; this.age = 0;
   }
-  material(...a) { const m = super.material(...a); Object.assign(m.uniforms, this.none, { shadowFar: this.shared.shadowFar, sunFar: this.shared.sunFar }); m.fragmentShader = swap(paintOn(m.fragmentShader), /float lightAt\(vec3 p,vec3 n\)\{[\s\S]*?return l\/9\.; \}/, LIGHT); m.fragmentShader = swap(swap(swap(m.fragmentShader, 'uniform float wave,under;', 'uniform float wave,under;\n#ifdef BASIN\n uniform vec3 surf_;\n#endif\n'), 'if(under>.5){', '\n#ifdef BASIN\n if(vP.y<surf_.y) lit=max(lit,.62*smoothstep(-.3,.7,d));\n#endif\n if(under>.5){'), 'o=vec4(clamp(c,0.,1.),strength(', THROUGH + 'o=vec4(clamp(c,0.,1.),strength('); return alive(m); }
+  material(...a) { const m = super.material(...a); Object.assign(m.uniforms, this.none, { shadowFar: this.shared.shadowFar, sunFar: this.shared.sunFar }); m.fragmentShader = swap(paintOn(m.fragmentShader), /float lightAt\(vec3 p,vec3 n\)\{[\s\S]*?return l\/9\.; \}/, LIGHT); m.fragmentShader = swap(swap(swap(m.fragmentShader, 'uniform float wave,under;', 'uniform float wave,under;\n#ifdef BASIN\n uniform vec3 surf_;\n#endif\n#ifdef INDOOR\n uniform vec4 rays[4],warm; uniform vec3 coat; float cosy=0.;\n#endif\n'), 'if(under>.5){', INSIDE + '\n#ifdef BASIN\n if(vP.y<surf_.y) lit=max(lit,.62*smoothstep(-.3,.7,d));\n#endif\n if(under>.5){'), 'o=vec4(clamp(c,0.,1.),strength(', THROUGH + 'o=vec4(clamp(c,0.,1.),strength('); return alive(m); }
+  // A room has its own light: day from the door and the windows, warmth from the fire or the lamp.
+  indoors(m, { rays, warm, coat = { value: new THREE.Vector3(1, 1, 1) }, leaf = this.view.leaf }) { m.defines = { ...m.defines, INDOOR: 1 }; Object.assign(m.uniforms, { rays, warm, coat, leaf }); if (m.fragmentShader.includes('flat in float vL')) m.fragmentShader = swap(m.fragmentShader, 'vec3 c=texture(maps,vec3(uv,vL)).rgb;', `vec3 c=texture(maps,vec3(uv,vL)).rgb; if(abs(vL-${layer.wall}.)<.5) c=min(c*coat,vec3(.985));`); m.fragmentShader = swap(m.fragmentShader, 'c+=vec3(.045,.012,-.01)*edge;', 'c+=vec3(.045,.012,-.01)*edge; c*=mix(vec3(1.),vec3(1.16,1.02,.80),cosy);'); return m; }
   // What lies in a basin is painted as you see it through its water.
   sunk(m, { surf, leaf }) { m.defines = { ...m.defines, BASIN: 1 }; m.uniforms.surf_ = surf; if (leaf) m.uniforms.leaf = leaf; return m; }
   dark(birth) { return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, colorWrite: false, uniforms: { wind: this.wind, breeze: this.breeze, clock: this.clock, birth }, vertexShader: `${VERT} void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(stand(position),1.); }`, fragmentShader: 'precision highp float; out vec4 o; void main(){ o=vec4(1); }' }); }
