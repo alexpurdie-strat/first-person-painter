@@ -1,0 +1,10 @@
+// Real key and finger presses: Space jumps (also right after pressing the Finish button), a tap jumps, a drag only looks.
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const inside = (q) => q.waitForFunction(() => window.__town.journey.stage === 'inside', null, { timeout: 30000 }), peak = (q) => q.evaluate(() => new Promise((ok) => { let m = 0, n = 0; const f = () => { m = Math.max(m, window.__town.walker.air); ++n > 60 ? ok(+m.toFixed(2)) : requestAnimationFrame(f); }; f(); }));
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__town);
+console.log('settings hidden:', await p.locator('#panel').isHidden()); await p.keyboard.press('Backquote'); await p.getByRole('button', { name: /finish/i }).click(); await p.keyboard.press('Backquote'); await inside(p); await p.waitForTimeout(200);
+let h = peak(p); await p.keyboard.press('Space'); console.log('Space after clicking Finish: rises', await h, 'm, stage', await p.evaluate(() => window.__town.journey.stage));
+const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), q = await c.newPage(); await q.goto('http://localhost:5173/'); await q.waitForFunction(() => window.__town); await q.evaluate(() => window.__town.finish()); await inside(q); await q.waitForTimeout(1500); await q.screenshot({ path: 'shots/step5_phone.png' });
+h = peak(q); await q.touchscreen.tap(320, 500); console.log('tap: rises', await h, 'm');
+const s = await c.newCDPSession(q), T = (type, x) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 500 }] }), yaw = () => q.evaluate(() => window.__town.walker.toYaw); const y0 = await yaw(); h = peak(q); await T('touchStart', 340); await T('touchMove', 280); await T('touchMove', 230); await T('touchEnd'); console.log('drag: rises', await h, 'm, turns', ((await yaw()) - y0).toFixed(2)); await b.close();

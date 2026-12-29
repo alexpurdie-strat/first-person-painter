@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" /><title>Watercolor Town: the growing world</title><link rel="icon" href="data:," />
+<style>
+  * { box-sizing: border-box } html, body { margin: 0; height: 100%; overflow: hidden; background: #fbf8f1; color: #1e1916; font: 16px/1.4 Georgia, 'Times New Roman', serif; -webkit-user-select: none; user-select: none }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; outline: none }
+  #map { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); cursor: pointer; filter: drop-shadow(0 3px 5px rgba(50, 25, 20, .38)); transition: opacity .4s }
+  .big #map { right: 50%; bottom: 50%; transform: translate(50%, 50%); z-index: 2 } .paging #map { opacity: 0; pointer-events: none }
+  #bar { position: fixed; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 10px } #new, #snd { font: inherit; font-size: 15px; color: inherit; min-height: 44px; padding: 0 16px; border: 1.5px solid #1e1916; border-radius: 10px 13px 9px 14px; background: #fbf8f1; cursor: pointer; transition: opacity .4s } #new:hover, #snd:hover { background: #efe8d8 } .paging #new, .paging:not(.unheard) #snd { opacity: 0; pointer-events: none } .paging.unheard #new { display: none } #snd { border-radius: 13px 9px 14px 10px } :focus-visible { outline: 2px solid #2c8c8c; outline-offset: 2px }
+  #hint, #arch, #act { position: fixed; left: 50%; transform: translateX(-50%); background: var(--splash) center/100% 100% no-repeat; text-align: center; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s } #hint.on, #arch.on, #act.on { opacity: 1; visibility: visible }
+  #hint { bottom: 34px; padding: 32px 92px; pointer-events: none; width: max-content; max-width: 96vw }
+  #arch { bottom: 26px; display: flex; align-items: center; gap: 20px; padding: 26px 64px 28px; white-space: nowrap } #arch button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 8px; cursor: pointer } #arch #name { font-size: 21px } #how { font-size: 15px; margin-top: 2px } #arch #prev, #arch #next { font-size: 34px; line-height: 1; min-width: 44px; min-height: 44px } #arch.one #prev, #arch.one #next { display: none }
+  #act { top: 50%; margin-top: -36px; padding: 32px 52px 34px; border: 0; font: 17px Georgia, serif; color: inherit; white-space: nowrap; pointer-events: none } #act::before { content: ''; display: block; width: 8px; height: 8px; margin: 0 auto 9px; border-radius: 50%; background: #1e1916 } #act kbd { font: inherit; font-weight: bold; margin-right: 7px } .touch #act kbd { display: none } .touch #act.on { pointer-events: auto } body:not(.touch) #act.on.rest { animation: rest 3.5s forwards } @keyframes rest { 0%, 75% { opacity: 1 } 100% { opacity: 0 } }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; pointer-events: none } @media (max-width: 1080px) { #hint, #arch { bottom: calc(min(196px, 34vw) + 26px) } } #arch { pointer-events: none } #arch button { pointer-events: auto } @media (max-width: 700px) { #hint, #arch { bottom: auto; top: calc(max(16px, env(safe-area-inset-top)) + 56px) } #arch { gap: 4px; padding: 24px 34px } #hint { padding: 30px 60px } }
+</style>
+</head>
+<body class="paging">
+<canvas id="view" tabindex="0" aria-label="A coloring page that becomes a place to walk through"></canvas><canvas id="map" title="Map (M)"></canvas><div id="bar"><button id="new">New world</button><button id="snd" title="Sound (N)">Click for sound</button></div>
+<div id="hint" role="status"></div><button id="act" tabindex="-1"><kbd>E</kbd><span></span></button>
+<div id="arch"><button id="prev" tabindex="-1" aria-label="Previous page">‹</button><div role="status"><button id="name" tabindex="-1"></button><div id="how"></div></div><button id="next" tabindex="-1" aria-label="Next page">›</button></div><div id="msg">Sharpening the pen…</div>
+<script type="module" src="/src/town/main.js"></script>
+</body>
+</html>

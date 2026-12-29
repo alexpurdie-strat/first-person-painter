@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Watercolor Town: how a world unfolds</title><link rel="icon" href="data:," />
+<style>
+  * { box-sizing: border-box } html, body { margin: 0; height: 100%; overflow: hidden; background: #fbf8f1; color: #1e1916; font: 16px/1.4 Georgia, 'Times New Roman', serif; -webkit-user-select: none; user-select: none }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab } canvas:active { cursor: grabbing }
+  #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden } .tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 17px; padding: 1px 9px 3px; background: #fbf8f1e6; border-radius: 9px 12px 8px 13px; will-change: transform } .tag.won { font-weight: bold } .tag.lost { text-decoration: line-through; text-decoration-thickness: 1.5px }
+  #say { position: fixed; left: 44px; bottom: 64px; max-width: calc(100vw - 88px); background: #fbf8f1e8; box-shadow: 0 0 26px 26px #fbf8f1e8; border-radius: 30px } #say h1 { max-width: 560px } #say h1 { font-size: 29px; line-height: 1.22; font-weight: normal; margin: 0; text-wrap: balance }
+  #sum { display: flex; align-items: flex-end; margin-top: 16px; height: 62px } #sum div { white-space: nowrap } #sum b { display: block; font-size: 32px; line-height: 1; font-weight: normal } #sum span { font-size: 15px } #sum i { flex: 0 0 46px; height: 1.5px; margin: 0 14px 34px; background: currentColor; transform-origin: 0 50% }
+  #count:empty, #key:empty { box-shadow: none } #count, #key { background: #fbf8f1e0; box-shadow: 0 0 16px 14px #fbf8f1e0; border-radius: 16px } #count { position: fixed; right: 44px; top: 34px; text-align: right; font-size: 17px } #count b { font-weight: normal; font-size: 32px; line-height: 1.1; display: block }
+  #key { position: fixed; left: 44px; top: 36px; display: flex; gap: 22px; font-size: 16px } #key span { transition: none } #key span::before { content: ''; display: inline-block; width: 22px; height: 3px; border-radius: 2px; margin: 0 8px 4px 0; background: var(--c) }
+  #bar { position: fixed; left: 44px; right: 44px; bottom: 22px; display: flex; align-items: center; gap: 16px } #bar input { flex: 1; accent-color: #c8402f; height: 24px } #bar button { font: inherit; font-size: 15px; color: inherit; min-height: 34px; padding: 0 14px; border: 1.5px solid #1e1916; border-radius: 10px 13px 9px 14px; background: #fbf8f1; cursor: pointer } #bar button:hover { background: #efe8d8 } :focus-visible { outline: 2px solid #2c8c8c; outline-offset: 2px } .film #bar { display: none }
+  #wait { position: fixed; inset: 0; display: grid; place-items: center; font-size: 19px; pointer-events: none }
+  @media (max-width: 760px) { #say h1 { font-size: 21px } #key { flex-wrap: wrap; gap: 4px 14px; right: 110px; left: 20px; top: 18px } #count { right: 20px; top: 16px } #say { left: 20px } #sum b { font-size: 24px } #sum span { font-size: 12px } #sum i { flex-basis: 16px; margin: 0 7px 30px } #bar { left: 20px; right: 20px } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A world of threads, growing one place at a time"></canvas><div id="tags"></div><div id="key"></div><div id="count"></div><div id="say"><h1></h1><div id="sum"></div></div>
+<div id="bar"><button id="play">Pause</button><input id="at" type="range" min="0" max="1" step="0.001" value="0" aria-label="Moment in the story" /><button id="again">Another world</button></div><div id="wait">Winding the thread…</div>
+<script type="module" src="/src/wire/main.js"></script>
+</body>
+</html>

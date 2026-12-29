@@ -1,0 +1,17 @@
+node_modules
+dist
+__pycache__
+.DS_Store
+.env*
+*.log
+
+# Blender's automatic backups
+*.blend1
+
+# Test screenshots (the tools write here; the folder itself is kept)
+shots/*
+!shots/.gitkeep
+
+# Films and raw audio: too large for GitHub, made again with tools/
+qa/*.mp4
+qa/sound/*.wav

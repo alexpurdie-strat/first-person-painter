@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Watercolor Town</title>
+<style>html,body{margin:0;height:100%;background:#FBF8F1;overflow:hidden}canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#hint{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);padding:32px 92px;background:var(--splash) center/100% 100% no-repeat;font:16px Georgia,serif;color:#1E1916;opacity:0;transition:opacity .3s;pointer-events:none;width:max-content;max-width:96vw;box-sizing:border-box;text-align:center}#hint.on{opacity:1}#hint .t{display:none}@media (pointer:coarse){#hint .t{display:inline}#hint .k{display:none}}
+#arch{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:20px;padding:26px 64px 28px;background:var(--splash) center/100% 100% no-repeat;font:16px Georgia,serif;color:#1E1916;text-align:center;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;white-space:nowrap}#arch.on{opacity:1;visibility:visible}#arch button{font:inherit;color:inherit;background:none;border:0;padding:4px 8px;cursor:pointer}#archname{font-size:21px!important}#arch small{display:block;font-size:15px;margin-top:2px}#prev,#next{font-size:34px!important;line-height:1;min-width:44px;min-height:44px}#arch.one #prev,#arch.one #next{display:none}#arch .t{display:none}@media (pointer:coarse){#arch .t{display:inline}#arch .k{display:none}#arch{gap:4px;padding:24px 34px}}
+#msg{position:fixed;inset:0;display:grid;place-items:center;font:18px Georgia,serif;color:#1E1916;pointer-events:none}
+#panel{position:fixed;left:18px;bottom:18px;width:230px;padding:10px 14px;background:#FBF8F1f2;border:1.5px solid #1E1916;border-radius:10px 13px 9px 14px;font:14px/1.35 Georgia,serif;color:#1E1916}
+#act{position:fixed;left:50%;top:50%;transform:translateX(-50%);margin-top:-36px;padding:32px 52px 34px;background:var(--splash) center/100% 100% no-repeat;border:0;font:17px Georgia,serif;color:#1E1916;white-space:nowrap;text-align:center;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;pointer-events:none}#act::before{content:'';display:block;width:8px;height:8px;margin:0 auto 9px;border-radius:50%;background:#1E1916;}#act.on{opacity:1;visibility:visible}#act.on:not(.rest){animation:drop .45s cubic-bezier(.2,.9,.3,1)}@keyframes drop{from{background-size:55% 55%}to{background-size:100% 100%}}@media (prefers-reduced-motion:reduce){#act.on:not(.rest){animation:none}}#act kbd{font:inherit;font-weight:bold;margin-right:7px}
+@media (pointer:fine){#act.on.rest{animation:rest 3.5s forwards}}@keyframes rest{0%,75%{opacity:1}100%{opacity:0}}@media (pointer:coarse){#act kbd{display:none}#act{pointer-events:auto}#act:not(.on){pointer-events:none}}@media (any-pointer:coarse){#panel{bottom:auto;top:18px}}#panel[hidden]{display:none}#panel summary{cursor:pointer;font-size:15px}#panel label{display:block;margin-top:7px}#panel label span{display:flex;justify-content:space-between}#panel input{width:100%;margin:2px 0 0;accent-color:#2C8C8C}
+#panel .read{display:flex;justify-content:space-between;margin:10px 0 8px;font-variant-numeric:tabular-nums}#panel .btns{display:flex;gap:8px;margin-top:8px}
+#panel #todo{margin:0;font-size:13px}#panel #todo:empty{display:none}
+#panel button{flex:1;font:inherit;padding:6px 4px;background:none;border:1.5px solid #1E1916;border-radius:7px 9px 8px 6px;color:inherit;cursor:pointer}#panel button:hover{background:#1E191612}#panel :focus-visible{outline:2px solid #2C8C8C;outline-offset:2px}
+</style>
+</head>
+<body><canvas id="page" aria-label="A black and white coloring page of a town square"></canvas><button id="act" tabindex="-1"><kbd>E</kbd><span></span></button><div id="arch"><button id="prev" tabindex="-1" aria-label="Previous page">‹</button><div role="status"><button id="archname" tabindex="-1"></button><small id="archhow"></small></div><button id="next" tabindex="-1" aria-label="Next page">›</button></div><div id="hint" role="status"><span class="k">W A S D to walk, Space to jump, move the mouse to look</span><span class="t">Left thumb walks, right thumb looks, tap to jump</span></div><div id="msg">Sharpening the pen…</div>
+<script type="module" src="/src/main.js"></script></body>
+</html>
