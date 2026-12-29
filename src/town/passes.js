@@ -7,10 +7,10 @@ export const LAYERS = ['plaster_cream', 'plaster_ochre', 'plaster_blush', 'plast
 export const TILE = { plaster_cream: 4.2, plaster_ochre: 4.2, plaster_blush: 4.2, plaster_sand: 4.6, plaster_sage: 4.6, wall: 3, roof_terracotta: 2.6, roof_teal: 2.6, roof_slate: 2.2, wood_bare: 1, wood_teal: 1, wood_green: 0.9, wood_red: 1, wood_blue: 1, stone: 2.4, stone_light: 3, cobble: 2.1, grass: 8.5, leaves: 2.4, hill: 26, hill_far: 40, mountain: 60, window: 1, paper: 3, flower: 0.7, cloth: 1.6, cloth_red: 1.6, cloth_blue: 1.4, straw: 1.8, iron: 1, fruit_red: 0.5, fruit_green: 0.5, floor: 1.3, sand: 2.6, rug: 0.9, pebble: 0.8, copper: 1, water: 2 };
 export const layer = Object.fromEntries(LAYERS.map((k, i) => [k, i]));
 
-export async function loadPaints(r, base) { // all textures in one stack, kept exactly as painted
-  const S = 512, T = new THREE.WebGLArrayRenderTarget(S, S, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }), q = new FullScreenQuad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { map: { value: null } }, vertexShader: fullscreen, fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D map; void main(){ o=texture(map,vUv); }' }));
+export async function loadPaints(r, base, S = 512) { // all textures in one stack, kept exactly as painted. S: how large each is kept; phones have less room
+  const T = new THREE.WebGLArrayRenderTarget(S, S, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }), q = new FullScreenQuad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { map: { value: null } }, vertexShader: fullscreen, fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D map; void main(){ o=texture(map,vUv); }' }));
   const load = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), pics = await Promise.all(LAYERS.map((k) => load.loadAsync(`${base}textures/${k}.webp`)));
-  pics.forEach((b, i) => { const t = new THREE.Texture(b); t.flipY = false; t.needsUpdate = true; q.material.uniforms.map.value = t; r.setRenderTarget(T, i); q.render(r); t.dispose(); }); r.setRenderTarget(null); q.material.dispose(); return T.texture;
+  pics.forEach((b, i) => { const t = new THREE.Texture(b); t.flipY = false; t.generateMipmaps = S < 512; if (S >= 512) t.minFilter = THREE.LinearFilter; t.needsUpdate = true; q.material.uniforms.map.value = t; r.setRenderTarget(T, i); q.render(r); t.dispose(); b.close?.(); if (i % 8 === 7) r.getContext().flush(); }); r.setRenderTarget(null); q.material.dispose(); return T.texture;
 }
 // ---------- shared by every surface: a breeze for leaves, and copies of one shape ----------
 const VERT = /* glsl */`in float shade,piece; in vec2 kind; uniform float wind,breeze,clock,birth;
@@ -90,12 +90,12 @@ const GATE = /* glsl */`in float vG; uniform vec4 gate[${GATES}],fronts[${GATES}
   void cutGate(vec3 p){ float most=-99., side=0.; for(int i=0;i<${GATES};i++){ vec4 G=gate[i], f=fronts[i]; if(G.w<=0.||abs(f.w)<.5) break; /* those still changing come first */ float g=gateAt(p,G.xyz); if(f.w>2.5){ if(g>f.x&&g<3.9&&p.y>G.y-.75) discard; } else if(f.w>1.5){ if(g>f.x&&g<G.w) discard; } else { side=f.w; most=max(most,f.x-g); } } if(side>.5&&most<0.||side<-.5&&most>=0.) discard; }
   float gatePaint(vec3 p){ if(vG>26.) return 1.; float a=1.; for(int i=0;i<${GATES};i++){ vec4 G=gate[i], f=fronts[i]; if(G.w<=0.) break; vec3 q=abs(p-G.xyz); if(max(q.x,q.z)>6.) continue; float g=gateAt(p,G.xyz), up=smoothstep(f.y,f.y-.7,g), run=smoothstep(f.z,f.z-.9,g), rim=smoothstep(f.z-1.3,f.z-.75,g)*run; a*=mix(1.,run*(1.+.35*rim),up); } return a; }
 `;
-const target = (n) => new THREE.WebGLRenderTarget(n, n, { depthTexture: new THREE.DepthTexture(n, n, THREE.FloatType) });
+const target = (n) => new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, /* only its depth is ever read */ depthTexture: new THREE.DepthTexture(n, n, THREE.FloatType) });
 
 export class WorldColor extends ColorPass {
-  constructor(sun, maps) {
-    super({ parts: [] }, sun, undefined, { haze: [0.74, 0.84, 0.92, 0.0036] }); this.maps = { value: maps }; this.wind = { value: 0 }; this.clock = { value: 0 }; this.breeze = { value: 1 }; this.far = target(2048); this.dir = new THREE.Vector3(...sun).normalize();
-    this.shadow.dispose(); this.shadow = target(3072); this.shared.shadow.value = this.shadow.depthTexture; Object.assign(this.shared, { shadowFar: { value: this.far.depthTexture }, sunFar: { value: new THREE.Matrix4() }, wind: this.wind, breeze: this.breeze, clock: this.clock }); Object.assign(this.view, { leaf: { value: 0 } });
+  constructor(sun, maps, { shadow = 3072, far = 2048 } = {}) {
+    super({ parts: [] }, sun, undefined, { haze: [0.74, 0.84, 0.92, 0.0036] }); this.maps = { value: maps }; this.wind = { value: 0 }; this.clock = { value: 0 }; this.breeze = { value: 1 }; this.far = target(far); this.dir = new THREE.Vector3(...sun).normalize();
+    this.shadow.dispose(); this.shadow = target(shadow); this.shared.shadow.value = this.shadow.depthTexture; Object.assign(this.shared, { shadowFar: { value: this.far.depthTexture }, sunFar: { value: new THREE.Matrix4() }, wind: this.wind, breeze: this.breeze, clock: this.clock }); Object.assign(this.view, { leaf: { value: 0 } });
     this.none = { mark: { value: null }, markVP: { value: new THREE.Matrix4() }, markZ: { value: new THREE.Vector4() }, hasMark: { value: 0 } }; const m = this.sky.material; Object.assign(m.uniforms, this.none, { leaf: this.view.leaf }); m.fragmentShader = paintOn(m.fragmentShader);
     this.sunFarCam = new THREE.OrthographicCamera(-150, 150, 150, -150, 1, 500); Object.assign(this.sun, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 }); this.sun.updateProjectionMatrix(); this.at = [1e9, 0]; this.age = 0;
   }
@@ -109,8 +109,8 @@ export class WorldColor extends ColorPass {
   // The sun follows you, one texel at a time, so shadows never swim. The wide map is only redrawn when you have gone some way.
   follow(r, x, y, z, fresh = false) {
     const place = (cam, half, n) => { const c = new THREE.Vector3(x, y, z), f = this.dir, u = new THREE.Vector3(0, 1, 0).cross(f).normalize(), v = f.clone().cross(u), t = (2 * half) / n, a = Math.round(c.dot(u) / t) * t, b = Math.round(c.dot(v) / t) * t, d = c.dot(f); cam.position.copy(u.multiplyScalar(a)).add(v.multiplyScalar(b)).addScaledVector(f, d - cam.far * 0.5); cam.up.set(0, 1, 0); cam.lookAt(cam.position.clone().add(f)); cam.updateMatrixWorld(); return new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }, draw = (t, cam) => { r.setRenderTarget(t); r.clear(); r.render(this.depthScene, cam); r.setRenderTarget(null); };
-    if (fresh || Math.hypot(this.at[0] - x, this.at[1] - z) > 30) { this.at = [x, z]; this.shared.sunFar.value.copy(place(this.sunFarCam, 150, 2048)); draw(this.far, this.sunFarCam); }
-    if (fresh || ++this.age % 2 === 0) { this.shared.sunVP.value.copy(place(this.sun, 42, 3072)); draw(this.shadow, this.sun); }
+    if (fresh || Math.hypot(this.at[0] - x, this.at[1] - z) > 30) { this.at = [x, z]; this.shared.sunFar.value.copy(place(this.sunFarCam, 150, this.far.width)); draw(this.far, this.sunFarCam); }
+    if (fresh || ++this.age % 2 === 0) { this.shared.sunVP.value.copy(place(this.sun, 42, this.shadow.width)); draw(this.shadow, this.sun); }
   }
 }
 export class WorldInk extends InkPass {
