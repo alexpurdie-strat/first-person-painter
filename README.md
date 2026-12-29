@@ -13,6 +13,13 @@ npm run dev
 - **http://localhost:5173/**: the first version, with hand-built places
 - **http://localhost:5173/wire.html**: a string map showing how a world decides what to grow
 
+## Play it online
+
+- https://alexpurdie-strat.github.io/first-person-painter/town.html (the growing world)
+- https://alexpurdie-strat.github.io/first-person-painter/ (the first version)
+
+Every push to `main` builds and publishes it (`.github/workflows/pages.yml`).
+
 ## Controls
 
 Move the mouse to paint. Scroll to turn pages, click to choose one. WASD to walk, Space to jump or climb, E to sit or stand, K to skip coloring, N to change the sound, Esc to put a page back.
