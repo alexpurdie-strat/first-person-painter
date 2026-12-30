@@ -6,10 +6,10 @@ const UP = [0, 1, 0], V = (x, y, z) => new THREE.Vector3(x, y, z), soft = (t) =>
 // Every kind of basin. r: the water's radius, from the solid's own. w: how high the water stands. d: how deep it is. hub: a foot in the middle, and off: how far in front of it things lie. The page is the whole surface of the water. eye: how far out from the rim you lean, how high above the water, and where you look (towards you, down).
 export const BASINS = {
   fountain: { r: (o) => o.r - 0.34, w: 0.6, d: 1.0, hub: 0.46, off: 1.36, eye: [-0.2, 1.5, 1.22, 0.55], shows: ['lily', 'mosaic', 'coins', 'village', 'temple'] },
-  well: { r: (o) => o.r - 0.22, w: 0.62, d: 1.6, eye: [0.3, 1.5, 0.06, 0.95], shows: ['coins', 'village', 'temple', 'mosaic'] },
-  lily: { r: (o) => o.r - 0.3, w: 0.26, d: 0.85, eye: [0.2, 1.62, 0.1, 0.5], shows: ['lily', 'mosaic', 'village', 'coins'] },
-  spring: { r: (o) => o.r - 0.42, w: -0.07, d: 0.85, eye: [0.6, 1.62, 0.16, 0.3], wild: true, shows: ['lily', 'temple', 'wreck', 'coins', 'village'] },
-  tide: { r: (o) => o.r - 0.42, w: -0.07, d: 0.7, eye: [0.6, 1.62, 0.16, 0.3], wild: true, shows: ['tide', 'wreck', 'coins', 'temple', 'village'] },
+  well: { r: (o) => o.r - 0.22, w: 0.62, d: 0.74, /* no deeper than you can see from beside it */ eye: [0.3, 1.5, 0.06, 0.95], shows: ['coins', 'village', 'temple', 'mosaic', 'bell'] },
+  lily: { r: (o) => o.r - 0.3, w: 0.26, d: 0.85, eye: [0.2, 1.62, 0.1, 0.5], shows: ['lily', 'mosaic', 'village', 'coins', 'giant'] },
+  spring: { r: (o) => o.r - 0.42, w: -0.07, d: 0.85, eye: [0.6, 1.62, 0.16, 0.3], wild: true, shows: ['lily', 'temple', 'wreck', 'giant', 'bell', 'coins', 'village'] },
+  tide: { r: (o) => o.r - 0.42, w: -0.07, d: 0.7, eye: [0.6, 1.62, 0.16, 0.3], wild: true, shows: ['tide', 'wreck', 'coins', 'temple', 'bell', 'village'] },
 };
 export const kindOf = (o) => BASINS[o.page] && { ...BASINS[o.page], r: BASINS[o.page].r(o) };
 
@@ -18,11 +18,12 @@ class Sunk extends Kit { // its pieces have numbers of their own, so a page on t
   obj(name) { this.object = name; if (!this.spans.has(name)) this.spans.set(name, { at: 1663 + 4 * (this.spans.size % 9), n: 0 }); this.span = this.spans.get(name); this.piece(); return this; }
   piece(id) { if (id === WET) return (this.pid = id); const s = this.span; id = s ? s.at + (id === undefined ? s.n++ : id) % 4 : 1663; this.names.set(id, this.object); return (this.pid = id); }
   at(p) { return super.at(this.pose ? this.pose(p) : p); }
+  way(d) { if (this.pose && this.swung) { const a = this.pose([0, 0, 0]), b = this.pose(d); d = sub(b, a); } return super.way(d); } // swung: the pose turns things right round, so what faces up or out has to turn with it
   face(pts, mat, out, opt = {}) { // small models carry small tiles and small planks
     if (this.tiny && !opt.uv) { const a = pts[0], u = sub(pts[1], a), l = Math.hypot(...u) || 1, e = u.map((v) => v / l), w = sub(pts.at(-1), a), t = w[0] * e[0] + w[1] * e[1] + w[2] * e[2], n = w.map((v, i) => v - e[i] * t), m = Math.hypot(...n) || 1, k = this.tiny / TILE[mat]; opt = { ...opt, uv: pts.map((p) => { const d = sub(p, a); return [(d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) * k + 0.31, (-(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / m) * k]; }) }; }
     super.face(pts, mat, out, opt); }
 }
-const NAMES = { lily: 'The lily pool', mosaic: 'A mosaic sun', coins: 'Coins and a lost key', village: 'A drowned village', temple: 'A sunken temple', wreck: 'The little wreck', tide: 'A tide pool' };
+const NAMES = { lily: 'The lily pool', mosaic: 'A mosaic sun', coins: 'Coins and a lost key', village: 'A drowned village', temple: 'A sunken temple', wreck: 'The little wreck', tide: 'A tide pool', bell: 'A drowned bell', giant: 'A sleeping giant' };
 // B: the basin. F(u, up, away): coordinates on its floor, as you see them from where you lean over. A: how much room there is, to the sides and away.
 const SHOWS = {
   lily(k, { B, F, A, r, R, z }) {
@@ -70,6 +71,25 @@ const SHOWS = {
   },
 };
 
+Object.assign(SHOWS, {
+  bell(k, { B, F, A, r, R, z }) { // it fell from its beam long ago, and lies tilted in the sand
+    const s = Math.min(A[0] * 0.98, A[1] * 1.05, B.d * 1.02), t = 0.5, c = Math.cos(t), e = Math.sin(t), M = 'copper'; k.swung = true; k.pose = ([x, y, i]) => F((x * c + y * e) * s - 0.16 * s, (-x * e + y * c) * s + 0.17 * s, i * s + A[1] * 0.1); k.obj('the great bell');
+    k.piece(0); k.lathe(0, 0, [[0.5, 0, M], [0.51, 0.035, M], [0.455, 0.09, M], [0.39, 0.18, M]], 22); k.piece(1); k.lathe(0, 0, [[0.405, 0.18, 'straw'], [0.395, 0.215, 'straw']], 22, { edges: true }); k.piece(2); k.lathe(0, 0, [[0.385, 0.215, M], [0.33, 0.36, M], [0.295, 0.5, M]], 22); k.piece(3); k.lathe(0, 0, [[0.312, 0.5, 'straw'], [0.303, 0.53, 'straw']], 22, { edges: true }); k.piece(1); k.lathe(0, 0, [[0.29, 0.53, M], [0.262, 0.6, M], [0.18, 0.66, M], [0.06, 0.68, M], [0, 0.68, M]], 22);
+    k.piece(0); k.lathe(0, 0, [[0.47, 0.02, 'iron'], [0.36, 0.2, 'iron'], [0, 0.3, 'iron']], 16); k.piece(2); for (const g of [0, 1.571]) for (let j = 0; j < 7; j++) { const P = (n) => { const a = (n / 7) * 3.1416, x = Math.cos(a) * 0.1; return [x * Math.cos(g), 0.67 + Math.sin(a) * 0.13, x * Math.sin(g)]; }; k.tube(P(j), P(j + 1), 0.026, M, 6); } for (let j = 0; j < 9; j++) { const a = (j / 9) * 6.283; k.piece(j); k.blob([Math.cos(a) * 0.35, 0.33, Math.sin(a) * 0.35], [0.032, 0.032, 0.032], 'straw', 1, 0); } k.pose = null; k.swung = false;
+    k.obj('the old beam'); k.piece(); const b0 = [-A[0] * 0.8, A[1] * 0.62], b1 = [A[0] * 0.72, A[1] * 0.46]; k.tube(F(b0[0], 0.1, b0[1]), F(b1[0], 0.16, b1[1]), 0.068 * s, 'wood_bare', 6); k.piece(); for (const v of [0.3, 0.62]) { const u = b0[0] + (b1[0] - b0[0]) * v, i = b0[1] + (b1[1] - b0[1]) * v; k.tube(F(u - 0.03, 0.12, i), F(u + 0.03, 0.13, i), 0.085 * s, 'iron', 8); }
+    k.obj('the chain'); { let u = A[0] * 0.5, i = A[1] * 0.3, a = -1.9; for (let n = 0; n < 9; n++) { const l = 0.085 * (0.6 + 0.4 * s), w = l * 0.56, P = (j) => { const g = (j / 8) * 6.283, x = Math.cos(g) * l * 0.72, y = Math.sin(g) * w * 0.8; return n % 2 ? F(u + Math.cos(a) * x, 0.07 + y * 0.9, i + Math.sin(a) * x) : F(u + Math.cos(a) * x - Math.sin(a) * y, 0.055, i + Math.sin(a) * x + Math.cos(a) * y); }; k.piece(); for (let j = 0; j < 8; j++) k.tube(P(j), P(j + 1), 0.0115, 'iron', 5); u += Math.cos(a) * l * 1.08; i += Math.sin(a) * l * 1.08; a += 0.3 * Math.sin(n * 1.3 + 0.6); if ((u / A[0]) ** 2 + (i / A[1]) ** 2 > 0.96) break; } }
+    weeds(k, B, F, A, r, 7); pebbles(k, F, A, r, 22); void R; void z;
+  },
+  giant(k, { B, F, A, r, R }) { // a stone face, asleep, looking up at whoever leans over
+    const s = Math.min(A[0] / 0.86, A[1] / 0.8), S = 'stone_light', ball = (c, q, m = S, d = 1, a = 0.03, ao = 0.6) => k.blob(c, q, m, d, a, 2, ao); k.swung = true; k.pose = ([x, y, i]) => F(x * s, y * s, i * s + A[1] * 0.02); k.obj('the sleeping giant');
+    k.piece(0); ball([0, 0.02, 0], [0.5, 0.2, 0.66], S, 2, 0.035); for (const g of [-1, 1]) { k.piece(1); ball([g * 0.27, 0.13, -0.16], [0.17, 0.085, 0.2]); ball([g * 0.51, 0.05, 0.03], [0.065, 0.11, 0.14]); k.piece(2); ball([g * 0.205, 0.205, 0.215], [0.17, 0.05, 0.055]); k.piece(3); ball([g * 0.2, 0.175, 0.11], [0.118, 0.055, 0.066]); k.piece(0); for (let j = 0; j < 5; j++) { const P = (n) => { const u = -1 + (2 * n) / 5; return [g * 0.2 + u * 0.11, 0.212 - u * u * 0.022, 0.062 - (1 - u * u) * 0.028]; }; k.tube(P(j), P(j + 1), 0.0085, 'iron', 5); } }
+    k.piece(1); ball([0, 0.225, 0.05], [0.06, 0.075, 0.19]); k.piece(2); ball([0, 0.255, -0.11], [0.095, 0.085, 0.085]); for (const g of [-1, 1]) ball([g * 0.075, 0.22, -0.125], [0.05, 0.05, 0.055]); k.piece(3); ball([0, 0.195, -0.295], [0.17, 0.042, 0.042]); ball([0, 0.185, -0.385], [0.14, 0.048, 0.05]); k.piece(0); for (let j = 0; j < 6; j++) { const P = (n) => { const u = -1 + (2 * n) / 6; return [u * 0.19, 0.226 - u * u * 0.05, -0.34 + u * u * 0.036]; }; k.tube(P(j), P(j + 1), 0.0085, 'iron', 5); } k.piece(1); ball([0, 0.15, -0.53], [0.18, 0.075, 0.1]);
+    k.obj('moss'); for (let j = 0; j < 15; j++) { const a = -0.35 + (j / 14) * 3.84, d = 1 + 0.07 * Math.sin(j * 2.3), q = R(0.075, 0.12); k.piece(j); ball([Math.cos(a) * 0.52 * d, 0.05 + 0.06 * Math.sin(a), Math.sin(a) * 0.66 * d], [q * 1.15, q * 0.7, q], j % 4 === 1 ? 'fruit_green' : 'leaves', 1, 0.2, 0.5); } k.piece(1); ball([-0.2, 0.2, 0.42], [0.13, 0.035, 0.09], 'leaves', 1, 0.24); ball([0.31, 0.18, -0.03], [0.07, 0.03, 0.06], 'leaves', 1, 0.24);
+    k.obj('the sleeping giant'); k.piece(3); for (let j = 0; j < 4; j++) { const x = 0.63 + j * 0.068, l = [0.15, 0.19, 0.18, 0.13][j]; k.tube([x, 0.06, -0.42], [x + 0.012, 0.085, -0.42 + l], 0.031, S, 8); ball([x + 0.012, 0.085, -0.42 + l], [0.031, 0.031, 0.034], S, 1, 0); } ball([0.73, 0.045, -0.5], [0.15, 0.055, 0.11]); k.pose = null; k.swung = false;
+    weeds(k, B, F, A, r, 5, 0.8); pebbles(k, F, A, r, 16);
+  },
+});
+
 // ---------- small things for the bottom ----------
 function coin(k, F, [u, v, i], s, m, r, n) { const a = (r() - 0.5) * 0.7, b = (r() - 0.5) * 0.7, P = (t, h) => F(u + Math.cos(t) * s, v + h + Math.cos(t) * a * s + Math.sin(t) * b * s, i + Math.sin(t) * s), N = 11, l = [...Array(N)].map((_, j) => (j / N) * 6.283); k.piece(n); k.face(l.map((t) => P(t, 0.012)), m, UP); for (let j = 0; j < N; j++) k.face([P(l[j], -0.006), P(l[(j + 1) % N], -0.006), P(l[(j + 1) % N], 0.012), P(l[j], 0.012)], m, sub(P(l[j] + 0.28, 0), F(u, v, i)), { ao: 0.7 }); k.piece(n + 3); k.face([0, 1.571, 3.142, 4.712].map((t) => { const q = P(t, 0.014), c = F(u, v + 0.014, i); return [0, 1, 2].map((j) => c[j] + (q[j] - c[j]) * 0.45); }), m === 'straw' ? 'roof_terracotta' : 'straw', UP); }
 function weeds(k, B, F, A, r, n, tall = 1) { // clumps of broad ribbon weed along the wall, each blade with a bend of its own
@@ -103,11 +123,13 @@ const SHEETS = { n: 0 };
 export class Find {
   constructor(stage, plan, q, o, slot, taken) {
     const K = (this.K = kindOf(o)), [x, z] = Plan.to(q, o.x, o.z); Object.assign(this, { stage, q, o, slot, x, z, y: q.y + (o.y ?? 0) + K.w, ground: q.y + (o.y ?? 0), r: K.r, rim: o.r, find: true, stale: false, state: 'blank', met: false, D: null, G: null, i: 0, turn: null, list: null, hole: 0, on: 0, bob: x * 3 });
-    const r = rng(Math.floor(Math.abs(x * 37 + z * 71)) + 9), mix = K.shows.map((id) => [r() + (taken.has(id) ? 1 : 0) + (id === K.shows[0] ? -0.25 : 0), id]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((e) => e[1]); this.shows = mix; for (const id of mix) taken.add(id); // nothing is offered twice while there is something new
+    this.taken = taken; this.mix();
   }
+  // Which pictures lie on it: never one you have colored elsewhere, and none you have been offered before while there is something new. Settled the first time you come near.
+  mix() { const { K, taken } = this, r = rng(Math.floor(Math.abs(this.x * 37 + this.z * 71)) + 9), l = K.shows.map((id) => [r() + (taken.has(id) ? 1 : 0) + (id === K.shows[0] ? -0.25 : 0), id]).sort((a, b) => a[0] - b[0]).map((e) => e[1]), fresh = l.filter((id) => !taken.done?.has(id)); this.shows = (fresh.length > 1 ? fresh : l).slice(0, 4); }
   // Turns the page towards you, and has everything drawn for that side.
   face(pos) { const d = [this.x - pos.x, this.z - pos.z], l = Math.hypot(...d) || 1; let D = [d[0] / l, d[1] / l]; if (this.o.page === 'well') { const [a, b] = Plan.to(this.q, this.o.x, this.o.z + 1), n = [a - this.x, b - this.z], g = Math.sign(D[0] * n[0] + D[1] * n[1]) || 1; D = [n[0] * g, n[1] * g]; } return D; } // a well is only open on two sides
-  settle(pos) { const D = this.face(pos), dot = (a) => D[0] * a[0] + D[1] * a[1]; if (this.D && dot(this.D) > 0.965) return false; this.drift = this.D ? { from: this.angle, t: 0 } : null; const same = this.D && dot(this.G) > (this.K.hub ? 0.7 : -0.2); this.D = D; if (same) { /* only the sheet turns, and is drawn from the new side */ this.turn = null; this.leaves[1].show(false); for (const c of this.list) { c.pic?.dispose(); c.pic = null; } return true; } this.scrap(); this.G = D; const c = Plan.from(this.q, this.x + D[0], this.z + D[1]), m = Plan.from(this.q, this.x, this.z); this.local = [c[0] - m[0], c[1] - m[1]]; this.list = this.shows.map((id) => ({ id, find: this, p: { name: NAMES[id] }, leaf: { value: 0 }, pic: null, mount: null, job: null })); if (!this.leaves) this.leaves = [0, 2].map((n) => new Leaf(this.stage, null, 1992 + n * 2 + (SHEETS.n % 2), { w: this.r * 2, h: this.r * 2, round: true, m: new THREE.Matrix4() })); SHEETS.n++; this.leaves[1].show(false); this.lay(); return true; }
+  settle(pos) { const D = this.face(pos), dot = (a) => D[0] * a[0] + D[1] * a[1]; if (this.D && dot(this.D) > 0.965) return false; this.drift = this.D ? { from: this.angle, t: 0 } : null; const same = this.D && dot(this.G) > (this.K.hub ? 0.7 : -0.2); this.D = D; if (same) { /* only the sheet turns, and is drawn from the new side */ this.turn = null; this.leaves[1].show(false); for (const c of this.list) { c.pic?.dispose(); c.pic = null; } return true; } this.scrap(); this.G = D; if (!this.set_ && !this.met) this.mix(); this.set_ = true; for (const id of this.shows) this.taken.add(id); const c = Plan.from(this.q, this.x + D[0], this.z + D[1]), m = Plan.from(this.q, this.x, this.z); this.local = [c[0] - m[0], c[1] - m[1]]; this.list = this.shows.map((id) => ({ id, find: this, p: { name: NAMES[id] }, leaf: { value: 0 }, pic: null, mount: null, job: null })); if (!this.leaves) this.leaves = [0, 2].map((n) => new Leaf(this.stage, null, 1992 + n * 2 + (SHEETS.n % 2), { w: this.r * 2, h: this.r * 2, round: true, m: new THREE.Matrix4() })); SHEETS.n++; this.leaves[1].show(false); this.lay(); return true; }
   // The sheet on the water: x to your right, y away from you.
   sheet(a, y = 0) { const D = [Math.sin(a), Math.cos(a)], R = [-D[1], D[0]], h = this.r * 2, c = [this.x, this.z]; return new THREE.Matrix4().set(R[0], D[0], 0, c[0] - (D[0] * h) / 2, 0, 0, 1, this.y + 0.03 + y, R[1], D[1], 0, c[1] - (D[1] * h) / 2, 0, 0, 0, 1); }
   get angle() { const a = Math.atan2(this.D[0], this.D[1]); if (!this.drift) return a; const d = ((a - this.drift.from + 9.42478) % 6.28319) - 3.14159; return this.drift.from + d * soft(this.drift.t); }
@@ -126,7 +148,7 @@ export class Find {
     if (!calm) this.bob += dt * 1.5; if (this.drift) { this.drift.t = Math.min(1, this.drift.t + dt / 1.7); if (this.drift.t === 1) this.drift = null; } this.lay(); const [a, b] = this.leaves, c = this.list?.[this.i];
     if (this.turn) { const q = this.turn; q.t = Math.min(1, q.t + dt / (calm ? 0.01 : 1.05)); a.u.gone.value = Math.max(1e-3, (q.t * (2 - q.t)) * (this.r + 0.15)); if (q.t === 1) { a.u.pic.value = c.pic.texture; a.u.gone.value = 0; b.show(false); this.turn = null; } } else { const want = c?.pic && !this.drift ? 1 : 0; if (c?.pic) a.u.pic.value = c.pic.texture; a.u.on.value += (want - a.u.on.value) * Math.min(1, dt * 3); if (!c?.pic) a.u.on.value = 0; }
   }
-  finish(c) { this.state = 'done'; this.done = c; for (const e of this.list) if (e !== c) toss(e); this.list = [c]; for (const l of this.leaves) l.drop(); this.leaves = null; c.pic?.dispose(); c.pic = null; this.on = 1; this.set = false; }
+  finish(c) { this.state = 'done'; this.done = c; this.taken.done?.add(c.id); for (const e of this.list) if (e !== c) toss(e); this.list = [c]; for (const l of this.leaves) l.drop(); this.leaves = null; c.pic?.dispose(); c.pic = null; this.on = 1; this.set = false; }
   scrap() { for (const c of this.list ?? []) toss(c); this.turn = null; if (this.leaves) { for (const l of this.leaves) { l.u.pic.value = null; l.u.t.value = 0; l.u.on.value = 0; } this.leaves[1].show(false); } }
   drop() { if (this.state === 'blank') this.scrap(); for (const l of this.leaves ?? []) l.drop(); this.leaves = this.list = this.D = this.G = null; }
 }
