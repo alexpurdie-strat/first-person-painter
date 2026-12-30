@@ -1,9 +1,10 @@
 // How a world unfolds, strung in thread. The planner of the game grows a real world; every string here is one of its decisions or an edge of what it built.
+import { col } from '../town/plants.js';
 import * as THREE from 'three'; import { story, Plan, belongs } from './story.js'; import { Strings, edges } from './strings.js'; import { PIECES, inside, level } from '../town/pieces.js'; import { STARTS } from '../town/lands.js'; import { LAYERS } from '../town/passes.js';
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 2, 3000), hex = (c) => [16, 8, 0].map((s) => ((c >> s) & 255) / 255), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(new THREE.Color().setRGB(251 / 255, 248 / 255, 241 / 255, THREE.LinearSRGBColorSpace));
 const FAINT = new Set(['roof_terracotta', 'roof_teal', 'roof_slate']), INK = hex(0x2b2320), RED = hex(0xc8402f), LAND = { open: 0x6b5d52, coast: 0x0f8494, wood: 0x2f7d3f, gorge: 0xb06a1c, river: 0x3c62c4 }, NAME = { open: 'open country', coast: 'coast', wood: 'deep wood', gorge: 'gorge', river: 'river' }, tint = (l) => hex(LAND[l ?? 'open']);
-const HIGH = { round: 6.2, oak: 12.6, poplar: 9.6, birch: 6.8, fir: 8.4, apple: 3.8, bush: 1.1 }, WIDE = { oak: 6.2, round: 2.7, birch: 1.9, fir: 2.3, apple: 2, poplar: 1.3, bush: 1.2 }, soft = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, wait = () => new Promise((r) => setTimeout(r));
+const HIGH = col('high'), WIDE = Object.fromEntries(Object.entries(col('wide')).map(([k, v]) => [k, v * 0.9])), soft = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, wait = () => new Promise((r) => setTimeout(r));
 const W = (window.__wire = { ready: false, t: 0, end: 1 });
 let mesh = null, tags = [], says = [], keys = [], path = [], counts = [], turn = 0, tilt = 0, playing = true;
 

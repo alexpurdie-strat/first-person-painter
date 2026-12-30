@@ -1,0 +1,6 @@
+// Grows a whole world with a random but repeatable player: every page chosen, then the lanes that tie loose ends together. Used by breaks.mjs, in Node and in the page.
+import { Plan } from '/src/town/plan.js'; import { country, raise } from '/src/town/scene.js'; import { trace } from '/src/town/reach.js'; import { rng } from '/src/town/pieces.js';
+const run = (g) => { let e; do e = g.next(); while (!e.done); return e.value; };
+export function grow(seed, start, pages = 999) { const w = new Plan(+seed, !start || start === '-' ? undefined : start), r = rng(+seed * 7 + 3), outs = new Map(), done = (q) => { for (const _ of trace(w, q)); q.reach?.forEach((e) => (e.q = q)); w._wild = null; const o = run(raise(w, q)); o.q = q; outs.set(q, o); }; done(w.list[0]);
+  for (let g = 0; g < 70 && !w.full && w.list.length < pages; g++) { const open = w.open.filter((s) => s.state === 'open'); if (!open.length) break; const s = open[Math.floor(r() * open.length)], l = w.options(s); if (!l.length) { s.state = 'closed'; continue; } for (const q of w.place(s, l[Math.floor(r() * l.length)]).filter((q) => q?.p)) done(q); }
+  if (pages === 999) { for (const q of run(w.weave(() => false)) ?? []) done(q); for (const q of w.list) if (q.recut) { q.recut = false; const o = run(raise(w, q)); o.q = q; outs.set(q, o); } } return { w, outs, land: run(country(w)) }; }

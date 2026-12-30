@@ -1,0 +1,33 @@
+Recordings from freesound.org, every one released by its maker under CC0 1.0 (public domain: https://creativecommons.org/publicdomain/zero/1.0/).
+No credit is required. It is given here with thanks. Cut and mixed by tools/cut-sounds.py.
+
+steps on stone         walking on stone by HyperFoley   https://freesound.org/s/792077/
+steps on wood          Footsteps Walking On Wooden Floor Medium Pace.wav by ralph.whitehead   https://freesound.org/s/565716/
+steps on sand          Soft sand steps.wav by 200221-WeanBekker   https://freesound.org/s/543714/
+steps on grass         9 - walking - close perspective, outside - walking in the grass.wav by 15G_Panska_Schmidt_Josef   https://freesound.org/s/461512/
+steps on grass         Footsteps_Grass_Single_01.wav by BenDrain   https://freesound.org/s/487858/
+steps on grass         Footsteps_Grass_Single_02.wav by BenDrain   https://freesound.org/s/487859/
+steps on grass         Footsteps_Grass_Single_03.wav by BenDrain   https://freesound.org/s/488074/
+steps through puddles  puddle footsteps.wav by patchytherat   https://freesound.org/s/531566/
+steps through puddles  Splashing Footsteps Shallow Water by ChristopherJngs   https://freesound.org/s/861369/
+brush                  Pincel en lienzo by Pipe98x   https://freesound.org/s/409608/
+brush                  Paintbrush Hairbruch - Texture wallpaper by Vrymaa   https://freesound.org/s/753286/
+brush                  paintbrush by BurntToast48   https://freesound.org/s/843711/
+paper                  page turn sound effect by stumpbutt   https://freesound.org/s/431871/
+paper                  Book_Page_Turn_08 by Valenspire   https://freesound.org/s/699337/
+paper                  Turn Page by KikeVilaplana   https://freesound.org/s/511402/
+cloth                  Soft Fabric Rustle by IENBA   https://freesound.org/s/850705/
+cloth                  Jacket/Cloth Rustle 9 by brandondelehoy   https://freesound.org/s/494797/
+the brush jar          paintcup by ste2253078   https://freesound.org/s/650298/
+robin                  Robin singing by freemaster2   https://freesound.org/s/784986/
+blackbird              Blackbird in summer by richwise   https://freesound.org/s/578852/
+dove                   Wood Pigeon Call by D4XX   https://freesound.org/s/607224/
+gull                   Seagull single call by steaq   https://freesound.org/s/263786/
+gull                   Seabirds - Ring-billed Gull; Single Call, Take 2 by TheKingOfGeeks360   https://freesound.org/s/861350/
+sparrow                House sparrow.wav by straget   https://freesound.org/s/404663/
+streams                Medium strength stream flowing - Loopable! by CheatinSloth   https://freesound.org/s/770482/
+fountains              Ambiance_Fountain_Small_Loop_Stereo.wav by Nox_Sound   https://freesound.org/s/676173/
+sea                    Onades, waves, Mediterranian sea, lonely beach, soft waves by helenicglauc   https://freesound.org/s/727834/
+rain                   131011 Rain, light close drops on leaves, short by TRP   https://freesound.org/s/715698/
+trees                  the rush in the trees by 37735i6   https://freesound.org/s/706661/
+crickets               Night_crickets_Loopable.wav by 2887679652   https://freesound.org/s/167304/

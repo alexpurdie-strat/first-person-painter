@@ -1,0 +1,15 @@
+// What the little girl is thinking of, painted in a small cloud beside her head: her three crayons. The ones she misses are only an outline.
+const TAU = Math.PI * 2, INK = '#2a2226';
+export class Thought {
+  constructor(el) { this.el = el; this.g = el.getContext('2d'); this.k = 0; this.id = ''; }
+  paint(have) { // have: [color, is it back] for each crayon
+    const id = have.map((h) => h.join()).join(); if (this.id === id) return; this.id = id; const d = Math.min(2.5, devicePixelRatio * 1.15), W = 230, H = 176, el = this.el, g = this.g; el.width = W * d; el.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
+    const puffs = [[70, 66, 39], [112, 48, 40], [156, 58, 38], [180, 82, 31], [146, 98, 34], [98, 102, 36], [54, 90, 29]], tail = [[44, 134, 11], [26, 155, 6.5]], blob = (x, y, r, n) => { g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * TAU, q = r * (1 + 0.022 * Math.sin(a * 3 + n) + 0.014 * Math.sin(a * 5 + n * 2)); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
+    // ink round the outside first, then paper over it, then a little wash at the rim
+    g.fillStyle = INK; for (const [n, [x, y, r]] of [...puffs, ...tail].entries()) { blob(x, y, r + 1.5, n); g.fill(); } g.fillStyle = '#fffaf0'; for (const [n, [x, y, r]] of [...puffs, ...tail].entries()) { blob(x, y, r, n); g.fill(); } g.fillRect(70, 56, 96, 42);
+    g.save(); g.globalCompositeOperation = 'source-atop'; for (const [x, y, r, c] of [[52, 104, 40, 'rgba(120,170,220,.24)'], [178, 104, 42, 'rgba(236,150,170,.24)'], [120, 126, 40, 'rgba(160,150,220,.16)']]) { const l = g.createRadialGradient(x, y, 2, x, y, r); l.addColorStop(0, c); l.addColorStop(0.7, c); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, W, H); } g.restore();
+    have.forEach(([c, back], i) => { g.save(); g.translate(78 + i * 38, 76 + (i % 2 ? -5 : 2)); g.rotate(0.2 - i * 0.17); const body = () => { g.beginPath(); g.moveTo(-9, 34); g.lineTo(-9.5, -14); g.lineTo(-4, -33); g.quadraticCurveTo(0, -37, 4, -33); g.lineTo(9.5, -14); g.lineTo(9, 34); g.closePath(); }; body(); if (back) { g.fillStyle = c; g.fill(); g.fillStyle = 'rgba(255,255,255,.34)'; g.fillRect(-6, -13, 4, 44); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); g.lineWidth = 1.6; for (const y of [-14, -8, 27]) { g.beginPath(); g.moveTo(-9, y); g.lineTo(9, y); g.stroke(); } } else { g.globalAlpha = 0.16; g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.setLineDash([5.5, 6]); g.strokeStyle = c; g.lineWidth = 3; g.stroke(); } g.restore(); });
+  }
+  // at: where her head is on the screen, or null when there is nothing to show
+  update(dt, at, size = 1) { this.k += ((at ? 1 : 0) - this.k) * Math.min(1, dt * 6); const s = this.el.style; if (this.k < 0.01) { if (s.display !== 'none') s.display = 'none'; return; } if (at) this.at = at; const k = this.k, w = 230 * size; s.display = 'block'; s.opacity = Math.min(1, k * 1.3).toFixed(3); s.width = w + 'px'; s.transform = `translate(${(this.at[0] + 6 * size).toFixed(1)}px, ${(this.at[1] - 176 * size).toFixed(1)}px) scale(${(0.72 + 0.28 * k).toFixed(3)})`; }
+}

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { open } from './open.js';
 import { noise, LIVE } from './glsl.js';
 
 // The lived-in details that arrive as you step in: flowers, pots, lights, laundry, smoke, a cat and birds.
@@ -40,7 +40,7 @@ export class Build {
 // The animals are modelled in Blender and painted per vertex. Every place shares the same shapes.
 export const ZOO = {};
 export async function loadAnimals(url) {
-  const g = await new GLTFLoader().loadAsync(url); g.scene.traverse((o) => { if (!o.isMesh) return; const q = o.geometry, n = q.attributes.position.count, white = new Float32Array(n * 4).fill(1), base = o.name === 'cat' ? 1800 : 1900, id = new Float32Array(n);
+  const g = await open(url); g.scene.traverse((o) => { if (!o.isMesh) return; const q = o.geometry, n = q.attributes.position.count, white = new Float32Array(n * 4).fill(1), base = o.name === 'cat' ? 1800 : 1900, id = new Float32Array(n);
     for (let i = 0; i < n; i++) { white[i * 4] = q.attributes._limb.getZ(i); id[i] = base + q.attributes._group.getX(i); } q.setAttribute('tint', q.attributes._tint); q.setAttribute('limb', q.attributes._limb); q.setAttribute('folded', q.attributes._fold); q.setAttribute('piece', new THREE.BufferAttribute(id, 1)); q.setAttribute('color', new THREE.BufferAttribute(white, 4)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.1), 2)); ZOO[o.name] = q; });
 }
 

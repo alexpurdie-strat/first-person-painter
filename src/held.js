@@ -25,7 +25,7 @@ function brush() {
 
 export class Held {
   constructor(ink, color, life, settings, calm) {
-    this.s = settings.held; this.calm = calm; this.lean = V(0, 0, 0); this.uniforms = { lean: { value: this.lean } }; const live = { defines: { HELD: 1 }, uniforms: this.uniforms }, geo = brush();
+    this.s = settings.held; this.calm = calm; this.hold = [0.19, -0.14, 0.088, -0.038]; /* where the end of the handle and the tip are held: right, up */ this.lean = V(0, 0, 0); this.uniforms = { lean: { value: this.lean } }; const live = { defines: { HELD: 1 }, uniforms: this.uniforms }, geo = brush();
     this.meshes = [[ink.scene, ink.material(life.map, 97, live)], [color.scene, color.material(life.map, -1, live)]].map(([scene, m]) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; scene.add(o); return o; }); this.reset();
   }
   // Carry the brush over from the place you just left, mid-swing.
@@ -43,7 +43,7 @@ export class Held {
     for (let i = 0; i < steps; i++) { spring(this.tip, this.tipV, tip, s.spring ** 2, 2 * s.settle * s.spring, h); spring(this.arm, this.armV, arm, 49, 13, h); }
     this.moving = this.time < 1.2 || Math.abs(this.tipV[0]) + Math.abs(this.tipV[1]) + Math.abs(this.flow[0]) + Math.abs(this.flow[1]) + Math.abs(this.armV[0]) + Math.abs(this.armV[1]) > 2e-3;
     // Placed just in front of the eye, nearer than any wall can come, so it never pokes through one.
-    const q = Math.min(1, this.time / 0.9), rise = (1 - q) ** 3 * 0.16 + this.away * this.away * 0.3, narrow = Math.min(1, view.aspect / 1.5), lag = 0.006, butt = V(0.19 * narrow + this.arm[0] * lag * 0.5, -0.14 - rise + this.arm[1] * lag * 0.5, -0.15), end = V(0.088 * narrow + this.arm[0] * lag, -0.038 - rise + this.arm[1] * lag, -0.272);
+    const q = Math.min(1, this.time / 0.9), rise = (1 - q) ** 3 * 0.16 + this.away * this.away * 0.3, narrow = Math.min(1, view.aspect / 1.5), lag = 0.006, [bx, by, ex, ey] = this.hold, butt = V(bx * narrow + this.arm[0] * lag * 0.5, by - rise + this.arm[1] * lag * 0.5, -0.15), end = V(ex * narrow + this.arm[0] * lag, ey - rise + this.arm[1] * lag, -0.272);
     const axis = end.clone().sub(butt), size = axis.length(), turn = new THREE.Quaternion().setFromUnitVectors(UP, axis.normalize()), m = new THREE.Matrix4().compose(butt, turn, V(size, size, size)).premultiply(view.matrixWorld);
     const l = V(clamp(this.tip[0], s.most * 1.5), clamp(this.tip[1], s.most * 1.5), 0).applyQuaternion(turn.clone().invert()); this.lean.set(l.x, 0, l.z);
     for (const o of this.meshes) { o.matrix.copy(m); o.matrixWorld.copy(m); }

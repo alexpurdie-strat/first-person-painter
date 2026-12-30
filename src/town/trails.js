@@ -1,0 +1,42 @@
+// Lines a crayon left behind as it rolled away: along streets, up steps and over bridges, the way you would walk it yourself. They wander, and now and then they curl.
+import { Kit } from './kit.js'; import { Plan } from './plan.js'; import { footing, inside, level } from './pieces.js';
+const UP = [0, 1, 0], STEP = 0.5, SURE = 0.34;
+// How high the ground is really drawn at a spot: turf and paving lie a finger above their level, and stairs have treads.
+export function drawn(plan, X, Z) {
+  let best = -99, q = null, h = 0; for (const o of plan.list) { if (!o.mesh || o.r < Math.hypot(X - o.x, Z - o.z)) continue; const [e, y] = footing(o.p, ...Plan.from(o, X, Z)); if (e > best) { best = e; q = o; h = y; } } if (!q) return 0;
+  const [x, z] = Plan.from(q, X, Z); if (q.p.inner?.floors.some((f) => inside(f, x, z) > 0) && !(q.p.land(x, z) > 0.05)) return q.y + h + 0.03;
+  let d = -99, top = null, n = 0, up = 0.02; for (const [i, f] of q.p.floors.entries()) { if (f.wet) continue; let e = inside(f, x, z); if (e > 0 && !f.deck && f.y1 === undefined) up = Math.max(up, 0.02 + (i % 40) * 0.0015); if (f.deck && e > -0.02) e += 50; if (e > d) { d = e; top = f; n = i; } }
+  if (top.deck) return q.y + level(top, x, z) + (top.rope ? 0.045 : 0.104); if (top.y1 === undefined) return q.y + h + up;
+  const lift = 0.02 + (n % 40) * 0.0015, rise = top.y1 - top.y, N = Math.max(1, Math.round(Math.abs(rise) / 0.17)), run = 2 * top.hx - 2 * top.flat; if (!(Math.abs(rise) / run > 0.09 && !(q.p.grass && top.kind === 'wild'))) return q.y + h + lift;
+  const u = (x - top.x) * top.c + (z - top.z) * top.s + top.hx - top.flat, m = u < 0 ? 0 : u >= run ? N + 1 : 1 + Math.floor((u / run) * N); return q.y + top.y + lift + (m === 0 ? 0 : m === N + 1 ? rise : (rise * (rise > 0 ? m : m - 1)) / N);
+}
+// The way from one spot to another on foot. Taken in small bites, so that nothing stutters: call next() until it is done.
+export function* route(plan, from, to, most = 26000) {
+  const key = (i, j) => (i + 4096) * 8192 + j + 4096, X = (i) => from[0] + i * STEP, Z = (j) => from[1] + j * STEP, seen = new Map(), look = (i, j) => { const k = key(i, j); let c = seen.get(k); if (!c) { const f = plan.floor(X(i), Z(j)); seen.set(k, (c = { i, j, f, y: f >= SURE ? plan.height(X(i), Z(j)) : 0, g: 1e9, up: null, shut: false })); } return c; };
+  const heap = [], push = (c, v) => { let n = heap.length; heap.push([v, c]); while (n) { const p = (n - 1) >> 1; if (heap[p][0] <= v) break; heap[n] = heap[p]; n = p; } heap[n] = [v, c]; }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { let n = 0; for (;;) { let c = 2 * n + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= l[0]) break; heap[n] = heap[c]; n = c; } heap[n] = l; } return t[1]; };
+  const far = (c) => Math.hypot(X(c.i) - to[0], Z(c.j) - to[1]), a = look(0, 0); a.f = Math.max(a.f, SURE); a.y = plan.height(...from); a.g = 0; push(a, far(a)); let end = null, n = 0;
+  while (heap.length && n < most) { const c = pop(); if (c.shut) continue; c.shut = true; if (far(c) < STEP * 0.9) { end = c; break; } if (++n % 40 === 0) yield null; for (let di = -1; di < 2; di++) for (let dj = -1; dj < 2; dj++) { if (!di && !dj) continue; const o = look(c.i + di, c.j + dj); if (o.shut || o.f < SURE || Math.abs(o.y - c.y) > 0.42) continue; const g = c.g + STEP * Math.hypot(di, dj) * (1 + 0.9 * Math.max(0, 1.5 - o.f)); if (g < o.g) { o.g = g; o.up = c; push(o, g + far(o)); } } }
+  if (!end) return null; const l = []; for (let c = end; c; c = c.up) l.unshift([X(c.i), Z(c.j)]); l[0] = from; l.push(to);
+  // straight wherever one can go straight
+  const free = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.ceil(d / 0.25); let y = plan.height(...p); for (let i = 1; i <= m; i++) { const x = p[0] + ((q[0] - p[0]) * i) / m, z = p[1] + ((q[1] - p[1]) * i) / m, h = plan.height(x, z); if (plan.floor(x, z) < 0.48 || Math.abs(h - y) > 0.26) return false; y = h; } return true; };
+  const o = [l[0]]; for (let i = 0; i < l.length - 1; ) { let j = i + 1; for (let k = Math.min(l.length - 1, i + 26); k > i + 1; k -= 3) if (free(l[i], l[k])) { j = k; break; } o.push(l[j]); i = j; yield null; } return o;
+}
+// From corners to a line with a child's hand in it. lane: how far to one side, so that several can run together.
+export function wander(plan, corners, { lane = 0, seed = 1, curls = true, sway = 1 } = {}) {
+  let l = corners; for (let n = 0; n < 3; n++) { const o = [l[0]]; for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(0.25, 1.3 / Math.max(d, 1e-3)); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [b[0] - (b[0] - a[0]) * t, b[1] - (b[1] - a[1]) * t]); } o.push(l.at(-1)); l = o; }
+  const pts = [l[0]]; let left = 0.2; for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); while (left < d) { pts.push([a[0] + ((b[0] - a[0]) * left) / d, a[1] + ((b[1] - a[1]) * left) / d]); left += 0.2; } left -= d; } pts.push(l.at(-1));
+  const out = []; let next = 5 + ((seed * 0.618) % 1) * 7; const N = pts.length; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 2)], b = pts[Math.min(N - 1, i + 2)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], n = [-t[1], t[0]], s = i * 0.2, room = Math.max(0, Math.min(1, (plan.floor(...p) - 0.35) / 0.7)), ends = Math.min(1, s / 2, ((N - 1 - i) * 0.2) / 2), w = (lane * (0.35 + 0.65 * Math.min(1, s / 2)) + sway * (0.13 * Math.sin(s * 0.8 + seed * 2.1) + 0.07 * Math.sin(s * 1.9 + seed)) * ends) * room, q = [p[0] + n[0] * w, p[1] + n[1] * w]; out.push(q);
+    if (curls && s > next && (N - i) * 0.2 > 4) { next = s + 1; const g = Math.sin(seed * 9 + s) > 0 ? 1 : -1, R = 0.34 + 0.12 * Math.sin(s * 3 + seed), C = [q[0] + n[0] * g * R, q[1] + n[1] * g * R], y = plan.height(...q); if (plan.floor(...C) > R + 0.5 && [0, 1, 2, 3].every((j) => Math.abs(plan.height(C[0] + Math.cos(j * 1.57) * R, C[1] + Math.sin(j * 1.57) * R) - y) < 0.02)) { next = s + 9 + 6 * Math.abs(Math.sin(s * 7 + seed)); for (let j = 1; j < 16; j++) { const v = (j / 16) * 6.2832; out.push([C[0] - n[0] * g * R * Math.cos(v) + t[0] * R * Math.sin(v), C[1] - n[1] * g * R * Math.cos(v) + t[1] * R * Math.sin(v)]); } } } });
+  return out;
+}
+// One stretch of line on the ground. It draws itself: grow() lengthens it.
+export class Trail {
+  constructor(stage, plan, pts, mat, { wide = 0.075, wait = 0 } = {}) {
+    this.pts = pts; this.mat = mat; this.at = -wait; this.shown = 0; const k = new Kit((x, z) => [x, z], 0, 7); k.names.clear(); k.spans.clear(); k.obj('a crayon line'); k.part = 94; k.piece(); let was = null; this.long = pts.length - 1;
+    for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], p = pts[Math.max(0, i - 1)], e = pts[Math.min(pts.length - 1, i + 2)], side = (u, v, w) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(-(v[1] - u[1]) / l) * w, ((v[0] - u[0]) / l) * w]; }, W = (j) => wide * (0.86 + 0.2 * Math.sin(j * 0.71 + pts[0][0]) + 0.1 * Math.sin(j * 1.83)), n0 = was ?? side(p, b, W(i)), n1 = side(a, e, W(i + 1)), Y = drawn(plan, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), A = drawn(plan, ...a), B = drawn(plan, ...b), L = 0.013 + (i % 3) * 0.0007, flat = Math.abs(A - B) > 0.1 || Math.abs(A + B - 2 * Y) > 0.05, y0 = (flat ? Y : A) + L, y1 = (flat ? Y : B) + L; k.face([[a[0] + n0[0], y0, a[1] + n0[1]], [b[0] + n1[0], y1, b[1] + n1[1]], [b[0] - n1[0], y1, b[1] - n1[1]], [a[0] - n0[0], y0, a[1] - n0[1]]], mat, UP); was = n1; }
+    this.mount = stage.mount({ geos: [Object.assign(k.geometry(0), { part: 0 })], plants: [], names: new Map() }, { birth: 0 }); const C = stage.color; this.mount.meshes = this.mount.meshes.filter((o) => { if (o.parent !== C.depthScene && o.material.colorWrite) return true; o.removeFromParent(); o.material.dispose(); return false; }); this.geo = this.mount.meshes[0].geometry; this.geo.setDrawRange(0, 0); // it lies flat: no shadow
+  }
+  get done() { return this.shown >= this.long; }
+  grow(dt, speed = 30) { if (this.done) return; this.at += dt * speed; const n = Math.max(0, Math.min(this.long, Math.floor(this.at))); if (n !== this.shown) { this.shown = n; this.geo.setDrawRange(0, n * 6); } }
+  show(on) { this.mount.show(on); } drop() { this.mount.drop(); }
+}

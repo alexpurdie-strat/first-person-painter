@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { open } from './open.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Give every separate piece (shutter, chimney, crate...) its own number, so the pen can outline it.
@@ -38,7 +38,7 @@ function ring(g, wide) { // wide: the side ranges run on until they meet the nor
 // Loads a scene and merges it to one mesh per material, which keeps draw calls low.
 // "objects" says what counts as one thing when judging whether the page is finished. Anything without a piece is sky.
 // The first place brings most of the paint, so places are prepared in order once all of them have arrived.
-export async function loadWorlds(specs) { const files = await Promise.all(specs.map((s) => new GLTFLoader().loadAsync(s.url))); return files.map((g, i) => prepare(g, specs[i].objects, specs[i].heart, specs[i].id !== 'square')); }
+export async function loadWorlds(specs) { const files = await Promise.all(specs.map((s) => open(s.url))); return files.map((g, i) => prepare(g, specs[i].objects, specs[i].heart, specs[i].id !== 'square')); }
 function prepare(gltf, objects, [hx, hz] = [0, 0], wide = false) { // heart: the point the far hills stand around
   gltf.scene.updateMatrixWorld(true);
   const groups = new Map(), objectOf = ['sky'], sourceOf = []; let id = 1, camera = null, source = 0;

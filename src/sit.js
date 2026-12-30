@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Body, PAINTER, skeleton } from './body.js';
+import { open } from './open.js';
+import { Body, PAINTER, skeleton, brow } from './body.js';
 
 // Sitting down. The view pulls back out of your painter's eyes until all of them is in the picture. They step to the seat,
 // turn and sit; then the view drifts round behind them to share what they see. Standing up plays the other way.
@@ -12,10 +12,10 @@ const R = skeleton(PAINTER), HIP = [R.hip[1], R.hip[2]], ANKLE = [R.ankle[1], R.
 const after = (s, t, f) => (s.mind.later ??= []).push({ t, f }); // a moment later, on the game's own clock
 const ahead = (yaw) => V(-Math.sin(yaw), 0, -Math.cos(yaw));
 export class Sitter {
-  static async load(url) { const g = await new GLTFLoader().loadAsync(url); let mesh; g.scene.traverse((o) => { if (o.isMesh) mesh = o; }); return mesh; }
+  static async load(url) { const g = await open(url); let mesh; g.scene.traverse((o) => { if (o.isMesh) mesh = o; }); return mesh; }
   constructor(mesh, ink, color, life, walker, settings, calm, seats) { // seats: where, and which way (degrees) you face. A ring, like the fountain's rim, faces out from wherever you came.
     this.s = settings.sit; this.life = life; this.walker = walker; this.calm = calm; this.body = new Body(PAINTER); this.uniforms = { born: { value: 0 }, ...this.body.uniforms };
-    const g = mesh.geometry, map = mesh.material.map; map.anisotropy = 8; g.setAttribute('piece', g.attributes._group); g.setAttribute('limb', g.attributes._limb); g.setAttribute('pose', g.attributes._pose); g.setAttribute('arm', g.attributes._arm); g.setAttribute('loose', g.attributes._loose); if (!g.attributes.stand) { /* the first game shares one model between its places */ const A = g.attributes, n = A.position.count, w = new Float32Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) w[i * 4 + k] = A._stand.array[i * 3 + k]; w[i * 4 + 3] = A._stands.array[i]; } g.setAttribute('stand', new THREE.BufferAttribute(w, 4)); g.setAttribute('standn', A._standn); g.deleteAttribute('_stand'); g.deleteAttribute('_stands'); } const live = { defines: { SITTER: 1 }, uniforms: this.uniforms };
+    const g = mesh.geometry, map = mesh.material.map; map.anisotropy = 8; g.setAttribute('piece', g.attributes._group); g.setAttribute('limb', g.attributes._limb); g.setAttribute('pose', g.attributes._pose); g.setAttribute('arm', g.attributes._arm); g.setAttribute('loose', g.attributes._loose); if (!g.attributes.stand) { /* the first game shares one model between its places */ const A = g.attributes, n = A.position.count, w = new Float32Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) w[i * 4 + k] = A._stand.array[i * 3 + k]; w[i * 4 + 3] = A._stands.array[i]; } g.setAttribute('stand', new THREE.BufferAttribute(w, 4)); g.setAttribute('standn', A._standn); g.deleteAttribute('_stand'); g.deleteAttribute('_stands'); } this.body.uniforms.brow.value = brow(g, 0.76); const live = { defines: { SITTER: 1 }, uniforms: this.uniforms };
     this.meshes = life.add(ink, color, g, map, 98, live); for (const m of this.meshes) { life.meshes.splice(life.meshes.indexOf(m), 1); m.matrixAutoUpdate = false; } this.show(false);
     this.triangles = g.index.count / 3; this.seats = seats.map((s) => this.settle(s)); this.reset();
   }

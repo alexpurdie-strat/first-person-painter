@@ -15,15 +15,17 @@ export class InkPass {
     this.quad = share?.quad ?? new FullScreenQuad(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: fullscreen,
       uniforms: { A: { value: this.data.textures[0] }, B: { value: this.data.textures[1] }, page: { value: new THREE.Vector2() },
-        air: { value: -1 }, lens: { value: 0.001 }, taps: { value: 12 }, pan: { value: new THREE.Vector2() }, widths: { value: new THREE.Vector3() }, detail: { value: new THREE.Vector3() }, hand: { value: new THREE.Vector3() }, leafy: { value: 0 } },
-      fragmentShader: `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D A,B; uniform vec2 page; uniform vec3 widths,detail,hand; uniform float leafy,air,lens; uniform vec2 pan; uniform int taps;
+        air: { value: -1 }, lens: { value: 0.001 }, taps: { value: 12 }, pan: { value: new THREE.Vector2() }, widths: { value: new THREE.Vector3() }, detail: { value: new THREE.Vector3() }, hand: { value: new THREE.Vector3() }, leafy: { value: 0 }, pencil: { value: 0 } },
+      fragmentShader: `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D A,B; uniform vec2 page; uniform vec3 widths,detail,hand; uniform float leafy,air,lens,pencil; uniform vec2 pan; uniform int taps;
         ${noise}
         const float FAR=1000.;
         vec4 a(vec2 p){ vec4 v=textureLod(A,p/page,0.); if(v.w<=0.) v.w=FAR; return v; }
         vec2 ids(vec2 p){ return textureLod(B,p/page,0.).xy; }
         bool kin(vec2 m,vec2 n){ return m.y==n.y&&min(m.x,n.x)>2.5&&abs(m.x-n.x)<46.; } // two pieces of one thing, such as planks of a deck
+        // How much of this dot the pen covers, given that the line's own edge lies somewhere between here and q. Without it a line thinner than a dot comes and goes with the wobble.
+        float past(vec2 q,vec2 d,float dot_){ vec2 f=fract(q/dot_), m=mix(1.-f,f,step(0.,d))/max(abs(d),vec2(.001)); return min(m.x,m.y); }
         void main(){
-          vec2 p=vUv*page;
+          vec2 p=vUv*page; float dot_=page.y/float(textureSize(A,0).y); // one dot of the data, in page units
           // a slow drift plus a small tremor, fixed to the page so lines never shimmer
           bool held=false; for(int i=0;i<5;i++){ float k=float(i)*1.5708; if(ids(p+(i<4?5.*vec2(cos(k),sin(k)):vec2(0))).y==97.) held=true; }
           vec2 m=held?p:p+pan; // as you look around, the wobble turns with the view; the brush in your hand keeps its own
@@ -37,18 +39,21 @@ export class InkPass {
           swell*=1.-.42*small; // a finer pen for small props
           float far=smoothstep(12.,48.,near);
           float rs=.5*mix(widths.x,widths.z,far)*swell, rt=.5*mix(widths.y,widths.z,far)*swell, sil=0., str=0.;
-          float steep=length(min(zs.xy,zs.zw))/1.75, crowd=smoothstep(.035,.10,rt*length(vec2(steep,c.w*lens))); // how much real surface one pen line would cover here: a plank far down a jetty is thinner than the pen
+          float steep=length(min(zs.xy,zs.zw))/1.75, real=length(vec2(steep,c.w*lens)), crowd=max(smoothstep(.035,.10,rt*real),smoothstep(.040,.075,dot_*real)); // how much real surface one pen line would cover here: a plank far down a jetty is thinner than the pen
           for(int i=0;i<taps;i++){
             float k=float(i)*6.2832/float(taps); vec2 d=vec2(cos(k),sin(k));
-            vec4 n=a(p+d*rs); vec2 ni=ids(p+d*rs); float z=min(n.w,c.w);
+            vec2 q=p+d*(rs+.5*dot_); vec4 n=a(q); vec2 ni=ids(q); float z=min(n.w,c.w), full=any(notEqual(ni,ci))?min(1.,past(q,d,dot_)):0.; if(full>0.&&full<1.&&rs>.5*dot_&&any(notEqual(ids(q-d*dot_),ci))) full=1.;
             if(air>0.&&((ci.y==air&&n.w>=c.w)||(ni.y==air&&c.w>=n.w))) continue; // an open gateway has no edge of its own in the air; the posts in front of it do
-            bool dab=ci.y==96.||ni.y==96.; // flowers are paint only, never outlined
-            if(!dab && any(notEqual(ni,ci)) && abs(n.w-c.w)>.45+z*.022 && !(kin(ni,ci)&&dot(n.xyz,c.xyz)>.93&&abs(n.w-c.w)<.15+steep*rs*2.2)) sil=max(sil,mix(1.,.62,smoothstep(14.,40.,z)));
-            n=a(p+d*rt); ni=ids(p+d*rt);
+            bool dab=ci.y==96.||ni.y==96.||ci.y==94.||ni.y==94.||ci.y==95.||ni.y==95.||ci.y==99.||ni.y==99.; // flowers and falling water are paint, never outlined
+            if(!dab && any(notEqual(ni,ci)) && abs(n.w-c.w)>.45+z*.022 && !(kin(ni,ci)&&dot(n.xyz,c.xyz)>.93&&abs(n.w-c.w)<.15+steep*(rs+.5*dot_)*2.2)) sil=max(sil,full*mix(1.,.62,smoothstep(14.,40.,z)));
+            q=p+d*(rt+.5*dot_); n=a(q); ni=ids(q); full=min(1.,past(q,d,dot_)); if(full<1.&&rt>.5*dot_){ vec2 e=q-d*dot_; if(any(notEqual(ids(e),ci))||dot(a(e).xyz,c.xyz)<.80) full=1.; }
+            if(ci.y==94.||ni.y==94.) continue; // crayon on the ground
+            if(ci.y==95.||ni.y==95.||ci.y==99.||ni.y==99.){ if(any(notEqual(ni,ci))) str=max(str,.26*full); continue; } // falling water and hanging leaves have only a faint pencil edge
+            if(pencil>0.&&(ci.y==96.||ni.y==96.)){ if(any(notEqual(ni,ci))) str=max(str,full*pencil*(1.-smoothstep(10.,26.,near))); continue; } // on a page, flowers and grass are sketched in pencil, so there is something to find
             if(ci.y==96.||ni.y==96.||(air>0.&&((ci.y==air&&n.w>=c.w)||(ni.y==air&&c.w>=n.w)))) continue;
             if(ci.y==60.&&ni.y==60.&&dot(n.xyz,c.xyz)>.93&&abs(n.w-c.w)<.12+z*.02) continue; // one stretch of a long wall meeting the next
-            if(any(notEqual(ni,ci))) str=max(str,kin(ni,ci)&&dot(n.xyz,c.xyz)>.93&&abs(n.w-c.w)<.15+steep*rt*2.2?1.-crowd:1.);
-            else if(c.w<FAR && lf<.5 && dot(n.xyz,c.xyz)<.80) str=1.;
+            if(any(notEqual(ni,ci))) str=max(str,full*(kin(ni,ci)&&dot(n.xyz,c.xyz)>.93&&abs(n.w-c.w)<.15+steep*(rt+.5*dot_)*2.2?1.-crowd:1.));
+            else if(c.w<FAR && lf<.5 && dot(n.xyz,c.xyz)<.80) str=max(str,full);
           }
           float lift=smoothstep(hand.z-.05,hand.z+.05,vnoise(m/21.+90.)*.7+vnoise(m/9.+3.)*.3);
           float d=textureLod(B,p/page,0.).z, fade=1.-smoothstep(detail.y,detail.z,c.w)*.85;
@@ -81,7 +86,7 @@ export class InkPass {
     u.page.value.set(pageW, pageH); u.lens.value = 2 / (pageH * camera.projectionMatrix.elements[5]);
     const k = Math.min(1, Math.max(0.55, pageW / 1920)); // finer pen when the drawing is small, as on a phone
     const thin = 1 + (i.inside - 1) * fine; u.widths.value.set(i.silhouette * k * thin, i.structure * k * thin, i.far * Math.max(k, 0.8));
-    u.detail.value.set(i.detail * (1 + (i.insideDetail - 1) * fine), ...i.detailFade); u.hand.value.set(i.wobble, i.unevenness, i.breaks); u.leafy.value = i.leafy * loose;
+    u.detail.value.set(i.detail * (1 + (i.insideDetail - 1) * fine), ...i.detailFade); u.hand.value.set(i.wobble, i.unevenness, i.breaks); u.leafy.value = i.leafy * loose; u.pencil.value = loose === 1 ? this.pencil ?? 0 : 0;
     renderer.setRenderTarget(out.data); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(this.scene, camera);
     renderer.setRenderTarget(out.target); this.quad.render(renderer); renderer.setRenderTarget(null);
   }

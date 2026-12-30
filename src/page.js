@@ -40,10 +40,10 @@ export class Page {
         float a=w.g+w.b; a*=smoothstep(.05,.24,a);
         if(a>.002){
           a*=1.+gran*((d.z-.5)*1.1*(1.-.8*enter)+(.5-h)*.62+(d.w-.5)*.30);                 // pools, and pigment settling in the paper's hollows
-          a*=1.+.14*w.r;                                                     // wet paint is a little deeper
+          a*=1.+.20*w.r;                                                     // wet paint is a little deeper
           vec3 k=texture(color,vUv+(vec2(d.w,d.z)-.5)*px*9.*s.a*(1.-.6*enter)).rgb;        // color sits slightly loose from the lines
           vec3 t=clamp(k/paper,.02,1.);
-          c*=mix(vec3(1.),pow(t,vec3(max(a,0.))),s.a);
+          c*=mix(vec3(1.),pow(t,vec3(max(a,0.))),s.a); if(world<.5) c+=vec3(.95,.98,1.)*smoothstep(.45,.95,w.r)*smoothstep(.10,.34,lit*.5+(d.w-.5)*.55)*.13*s.a; // and catches the light until it dries
         }
         #ifdef OPENINGS
         if(frames>0){ // paper hanging in an opening, found where each line of sight meets it, so it stays as sharp as the screen

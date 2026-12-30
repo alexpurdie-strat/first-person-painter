@@ -143,18 +143,39 @@ SW=lambda p:mix(hx("D9D8E6"),hx("FFFCF4"),S(-.35,.05,N(p,10)+.25*(p.z-.2)))
 def knob(a,hd): a.ball((0,-.352,.747),(.014,.014,.014),BLACK,8,hd); [a.ball((s*.028,-.340,.732),(.010,.022,.010),BLACK,7,hd) for s in (-1,1)]
 fowl("swan",[((0,.04,.200),(.170,.330,.135),-.06),((0,-.20,.195),(.130,.130,.115),0),((0,.31,.260),(.080,.120,.060),.45)],[(0,-.255,.250,.090),(0,-.330,.340,.058),(0,-.300,.470,.043),(0,-.235,.600,.039),(0,-.245,.700,.037),(0,-.300,.745,.039)],((0,-.318,.742),(.040,.055,.039)),(.085,.030,.016,.019),[SW,lambda p,r,u:mix(hx("FFFDF6"),hx("D4D4E4"),.10*r+.12*u),hx("E88A3A"),hx("F8F4EE")],(.070,.06,.110,.011,hx("3A3640"),.10),((0,.38,.265),(0,.13,.045),.050),2.0,knob)
 # ---------- frog ----------
-def frog():
-    b=Sculpt(); b.lump((0,.012,.026),(.027,.036,.018),rx(-.35)); b.lump((0,-.022,.036),(.023,.022,.014),rx(-.12)); L=[]
-    for s in (-1,1): b.lump((s*.014,-.022,.049),.0082); b.limb([(s*.018,.030,.020,.012),(s*.036,.006,.024,.010),(s*.034,.034,.008,.006),(s*.042,.004,.004,.005)],12); b.limb([(s*.020,-.014,.022,.007),(s*.030,-.018,.010,.0052),(s*.028,-.032,.004,.005)],8)
-    v,f=b.melt(.0021,3,.40); hd=lambda p:(0,0); a=Animal(); a.add(v,f,lambda p:mix(mix(hx("6FA23E"),hx("456F34"),S(.05,.25,N(p,90))),hx("F0E8B8"),S(.022,.014,p.z)*S(.026,.018,abs(p.x))),hd); 
-    for s in (-1,1): a.ball((s*.0185,-.0255,.0515),.0050,hx("D9A83A"),8); a.ball((s*.0222,-.0272,.0520),(.0020,.0032,.0019),BLACK,6)
-    finish(a,"frog",L,.02)
-frog()
+def frog(low=False): # squat, tilted up on its forelegs, long hind legs folded beside it. The same frog sits in stone by the lily pool and hides in the grass (src/town/frog.js)
+    b=Sculpt(); b.lump((0,.026,.0185),(.0205,.0195,.0150),rx(-.30)); b.lump((0,.006,.0275),(.0245,.0290,.0180),rx(-.50)); b.lump((0,-.015,.0325),(.0205,.0190,.0160),rx(-.30))
+    b.lump((0,-.029,.0425),(.0215,.0205,.0105),rx(-.10)); b.lump((0,-.0415,.0410),(.0150,.0120,.0078)); b.lump((0,-.0290,.0350),(.0180,.0175,.0085),rx(-.12)) # a wide flat head
+    for s in (-1,1):
+        b.lump((s*.0146,-.0280,.0512),(.0074,.0078,.0070)) # the eyes stand up out of it
+        b.limb([(s*.0140,.0270,.0195,.0095),(s*.0270,.0170,.0205,.0102),(s*.0385,.0010,.0205,.0070)],12); b.limb([(s*.0385,.0000,.0190,.0064),(s*.0385,.0170,.0140,.0070),(s*.0345,.0345,.0090,.0040)],12); b.limb([(s*.0345,.0345,.0070,.0040),(s*.0410,.0200,.0042,.0036),(s*.0460,.0050,.0030,.0030)],10)
+        b.limb([(s*.0170,-.0130,.0290,.0070),(s*.0275,-.0100,.0175,.0056),(s*.0265,-.0205,.0070,.0040),(s*.0260,-.0265,.0034,.0036)],14)
+    v,f=b.melt(.0022,3,.17) if low else b.melt(.00135,3,.085); hd=lambda p:(0,0); a=Animal(); G,GD,GY,BE,SP=hx("7DB23C"),hx("4E8434"),hx("BFD25A"),hx("F4ECC2"),hx("33582C")
+    def skin(p):
+        c=mix(G,GD,S(.30,-.25,N(p,60))); c=mix(c,GY,S(.0030,.0008,abs(abs(p.x)-.0150+.10*max(0,p.y)))*S(.030,.036,p.z)*S(-.018,-.010,p.y)) # a pale fold down each side of the back
+        c=mix(c,SP,S(.16,.30,N(p*1.3+V((3,1,2)),70))*S(.020,.027,p.z)*S(-.034,-.026,p.y)); leg_=S(.026,.030,abs(p.x)); c=mix(c,SP,.8*leg_*S(.2,.7,math.sin(p.y*420+p.z*160))*S(.008,.012,p.z)) # spots, and bars across the legs
+        return mix(c,BE,max(S(.0375,.0350,p.z)*S(.0235,.0190,abs(p.x))*S(.004,-.016,p.y),S(.0150,.0100,p.z)*S(.022,.017,abs(p.x))))
+    a.add(v,f,skin,hd); parts=[("skin",v,f)]
+    def also(name,make): k,n=len(a.v),len(a.f); make(); parts.append((name,a.v[k:],[[q-k for q in t] for t in a.f[n:]]))
+    also("line",lambda:a.tube([(-.0212,-.0230,.0400,.0006),(-.0196,-.0360,.0388,.0009),(-.0105,-.0492,.0384,.0010),(0,-.0532,.0386,.0010),(.0105,-.0492,.0384,.0010),(.0196,-.0360,.0388,.0009),(.0212,-.0230,.0400,.0006)],hx("2F4A28"),9 if low else 18,3 if low else 5)) # the wide mouth
+    for s in (-1,1):
+        also("eye",lambda:a.ball((s*.0170,-.0310,.0518),.0051,hx("E9B53A"),5 if low else 8)); also("dark",lambda:a.ball((s*.0199,-.0337,.0520),(.0024,.0029,.0019),BLACK,4 if low else 6,rot=rz(s*.62))); also("glint",lambda:a.ball((s*.0208,-.0362,.0535),.0008,hx("FFFFFF"),2 if low else 4)); also("dark",lambda:a.ball((s*.0052,-.0520,.0438),.0008,BLACK,2 if low else 4))
+        o=V((s*.0455,.0065,.0030)); tips=[o+V((s*math.sin(t)*l,-math.cos(t)*l,-.0016)) for t,l in ((-.62,.0120),(-.24,.0190),(.10,.0225),(.42,.0190),(.86,.0125))]
+        for t in tips: also("skin",lambda:(a.tube([(*o,.0024),(*(o.lerp(t,.5)+V((0,0,.0008))),.0014),(*t,.0010)],G,3 if low else 5,3 if low else 5),None if low else a.ball(t,(.0019,.0019,.0012),GY,3)))
+        also("web",lambda:[a.grid([[o+V((0,0,.0002)),o+V((0,0,.0002))],[o.lerp(p,.55),o.lerp(q,.55)],[o.lerp(p,.86),o.lerp(q,.86)]],mix(G,GY,.5)) for p,q in zip(tips,tips[1:])]+[a.grid([[o+V((0,0,-.0002)),o+V((0,0,-.0002))],[o.lerp(q,.55)-V((0,0,.0004)),o.lerp(p,.55)-V((0,0,.0004))],[o.lerp(q,.86)-V((0,0,.0004)),o.lerp(p,.86)-V((0,0,.0004))]],G) for p,q in zip(tips,tips[1:])])
+        o=V((s*.0258,-.0275,.0030))
+        for t,l in ((-1.0,.0085),(-.35,.0110),(.25,.0110),(.85,.0085)): e=o+V((s*math.sin(t)*l,-math.cos(t)*l,-.0016)); also("skin",lambda:(a.tube([(*o,.0022),(*(o.lerp(e,.5)+V((0,0,.0008))),.0013),(*e,.0010)],G,3 if low else 5,3 if low else 5),None if low else a.ball(e,(.0018,.0018,.0012),GY,3)))
+    if not low: return finish(a,"frog",[],.02)
+    m={}
+    for n,vv,ff in parts: e=m.setdefault({"glint":"glint","web":"skin"}.get(n,n),([],[])); k=len(e[0]); e[0].extend(vv); e[1].extend([[k+q for q in t] for t in ff])
+    say=lambda n,e:n+": [["+",".join(str(round(c*10000)) for p in e[0] for c in (p.x,p.z,-p.y))+"], ["+",".join(str(q) for t in e[1] for i in range(1,len(t)-1) for q in (t[0],t[i],t[i+1]))+"]]"
+    open(ROOT+"/src/town/frog.js","w").write("// A frog, written by blender/fauna.py: corners in tenths of a millimetre (across, up, forward) and triangles, for each part. Life size.\nexport const FROG = { "+", ".join(say(n,e) for n,e in m.items())+" };\n"); print("FROG",{n:sum(len(t)-2 for t in e[1]) for n,e in m.items()})
+frog(); frog(True)
 bird("gull",1.75,hx("B9C2D2"),hx("FBF8F0"),hx("FBF8F0"),hx("AEB8CC"),hx("3E3A46"),hx("E9A93A"),hx("E0A070"),.9,.9,hx("F4F2EE"),1.35)
 bird("robin",.66,hx("8E6B4E"),hx("E2662E"),hx("8A664C"),hx("7E6048"),hx("5C463C"),hx("3A3238"),hx("7A5340"),.95,.4,None,.8)
 bird("sparrow",.68,hx("A87848"),hx("DCCBB0"),hx("8E7F78"),hx("9A6A40"),hx("5C4030"),hx("4A4040"),hx("9A6A50"),1.,.4,hx("F0E6D2"),.85)
 for o in bpy.data.objects: o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=ROOT+"/public/models/fauna.glb",export_format='GLB',use_selection=True,export_attributes=True,export_materials='NONE'); bpy.ops.wm.save_as_mainfile(filepath=ROOT+"/blender/fauna.blend",copy=True); print("GLB MB",os.path.getsize(ROOT+"/public/models/fauna.glb")/1e6)
+bpy.ops.export_scene.gltf(filepath=os.environ.get("FAUNA_OUT",ROOT+"/public/models/fauna.glb"),export_format='GLB',use_selection=True,export_attributes=True,export_materials='NONE'); bpy.ops.wm.save_as_mainfile(filepath=ROOT+"/blender/fauna.blend",copy=True); print("GLB done")
 # a contact sheet, for looking them over
 if os.environ.get("SHEET"):
     import mathutils; sc=bpy.context.scene; names=[o.name for o in bpy.data.objects if o.type=='MESH']; m=bpy.data.materials.new("t"); m.use_nodes=True; nt=m.node_tree; at=nt.nodes.new("ShaderNodeAttribute"); at.attribute_name="_tint"; p=next(n for n in nt.nodes if n.type=="BSDF_PRINCIPLED"); g=nt.nodes.new("ShaderNodeGamma"); g.inputs[1].default_value=2.2; nt.links.new(at.outputs["Color"],g.inputs[0]); nt.links.new(g.outputs[0],p.inputs["Base Color"]); p.inputs["Roughness"].default_value=.9

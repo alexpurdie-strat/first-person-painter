@@ -1,0 +1,7 @@
+// Which paints are made from others, and how a shader finds the colors of the place it is painting (see tones.js).
+export const WIDE = 64, HIGH = 256, FIRST = 16;
+// Further colors for walls, roofs and doors, on top of the painted ones. "plaster_sky" is the plaster_sage picture in sky blue: no second picture is needed.
+export const SHADES = { plaster_sky: ['plaster_sage', [0.93, 1.08, 1.42]], plaster_mint: ['plaster_sage', [0.94, 1.14, 1.12]], plaster_lemon: ['plaster_cream', [1.05, 1.04, 0.72]], plaster_rose: ['plaster_sand', [1.10, 0.95, 1.08]], plaster_lilac: ['plaster_sand', [0.93, 0.95, 1.40]], plaster_coral: ['plaster_blush', [1.06, 1.02, 0.86]],
+  roof_plum: ['roof_slate', [1.18, 0.78, 0.92]], roof_moss: ['roof_teal', [2.35, 1.02, 0.55]], roof_honey: ['roof_terracotta', [1.02, 1.62, 1.25]], roof_rose: ['roof_terracotta', [0.98, 1.28, 1.95]], wood_plum: ['wood_blue', [1.16, 0.70, 0.80]], wood_lemon: ['wood_red', [1.10, 1.92, 1.40]], wood_white: ['wood_bare', [1.52, 2.32, 3.4]] };
+export const TONE = /* glsl */`uniform highp sampler2D tones; in vec4 home,share; // home: which places' colors lie here. share: how much of each
+  vec3 toned(float k){ if(share.x+share.y+share.z<.5) return vec3(1.); int l=int(mod(k,${WIDE}.)+.5), v=int(k/${WIDE}.+.005); vec3 g=share.x*texelFetch(tones,ivec2(l,int(home.x+.5)),0).rgb; if(share.y>0.) g+=share.y*texelFetch(tones,ivec2(l,int(home.y+.5)),0).rgb; if(share.z>0.) g+=share.z*texelFetch(tones,ivec2(l,int(home.z+.5)),0).rgb; return v>0?g*texelFetch(tones,ivec2(l,v),0).rgb:g; }`;
