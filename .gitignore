@@ -15,3 +15,4 @@ shots/*
 # Films and raw audio: too large for GitHub, made again with tools/
 qa/*.mp4
 qa/sound/*.wav
+qa/*.gif

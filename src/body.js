@@ -5,18 +5,19 @@ import * as THREE from 'three';
 // Everything is in the body's own space: x to their left, y up, z ahead, from the point where they meet the seat. 0 is their right side, 1 their left.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), turn = (x, y, z, a) => Q().setFromAxisAngle(V(x, y, z), a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const PAINTER = {
-  hip: [0.10, 0.088, -0.02], knee: [0.12, 0.088, 0.455], ankle: [0.122, -0.42, 0.497], sole: 0.096, waist: [0, 0.08, -0.02], neck: [0, 0.62, 0],
+  hip: [0.10, 0.088, -0.02], knee: [0.12, 0.088, 0.412], ankle: [0.122, -0.35, 0.454], sole: 0.096, waist: [0, 0.08, -0.02], neck: [0, 0.62, 0],
   shoulder: [0.142, 0.464, -0.022], elbow: [0.243, 0.284, -0.036], wrist: [[-0.151, 0.231, 0.209], [0.127, 0.216, 0.228]],
-  loose: [[0.04, 0.60, -0.15], [0.18, 0.33, -0.08], [0, 0.088, -0.02], [0, 0.088, -0.02], [0, 0.80, 0.03], [0, 0.779, 0.142]], // where the scarf's tail, the bag, each half of the hem and the hair hang from; and the eyes
+  loose: [[0.04, 0.60, -0.15], [0.17, 0.31, -0.09], [0, 0.088, -0.02], [0, 0.088, -0.02], [0, 0.80, 0.03], [0, 0.779, 0.142]], // where the scarf's tail, the bag, each half of the hem and the hair hang from; and the eyes
   rise: [0.06, 0.52], // the back bends between these heights
+  stands: 1, // the model has a second shape for standing: straight legs, a coat that hangs
 };
-export const skeleton = (r) => { const thigh = Math.hypot(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin = Math.hypot(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]); return { ...r, thigh, shin, thigh0: Math.atan2(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin0: Math.atan2(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]), tall: r.sole + thigh + shin - 0.004 }; };
+export const skeleton = (r) => { const thigh = Math.hypot(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin = Math.hypot(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]); return { ...r, thigh, shin, thigh0: Math.atan2(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin0: Math.atan2(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]), tall: r.sole + thigh + shin + 0.002 }; };
 const frame = (d, n) => { const z = d.clone().normalize(), x = n.clone().cross(z).normalize(), y = z.clone().cross(x); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }; // which way the fingers point, and which way the palm faces
 const aim = (a, b) => Q().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
 
 export class Body {
   constructor(rig = PAINTER) {
-    const r = this.rig = skeleton(rig), arr = (n, f) => ({ value: [...Array(n)].map(f) }); this.uniforms = { breath: { value: 0 }, tall: { value: 0 }, lean: { value: 0 }, root: { value: V(0, 0, 0) }, spine: { value: V(0, 0, 0) }, head: { value: V(0, 0, 0) }, hips: { value: new THREE.Vector2() }, knees: { value: new THREE.Vector2() }, feet: { value: new THREE.Vector2() }, splay: { value: new THREE.Vector4() },
+    const r = this.rig = skeleton(rig), arr = (n, f) => ({ value: [...Array(n)].map(f) }); this.uniforms = { breath: { value: 0 }, stands: { value: r.stands ?? 0 }, lean: { value: 0 }, root: { value: V(0, 0, 0) }, spine: { value: V(0, 0, 0) }, head: { value: V(0, 0, 0) }, hips: { value: new THREE.Vector2() }, knees: { value: new THREE.Vector2() }, feet: { value: new THREE.Vector2() }, splay: { value: new THREE.Vector4() },
       upper: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), fore: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), hand: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), dangle: arr(6, () => V(0, 0, 0)), joint: { value: [r.hip, r.knee, r.ankle, r.waist, r.neck, r.shoulder, r.elbow, ...r.wrist, ...r.loose, [...r.rise, 0]].map((v) => V(...v)) } };
     this.arms = [0, 1].map((i) => { const g = i ? 1 : -1, U = V(g * r.shoulder[0], r.shoulder[1], r.shoulder[2]), E = V(g * r.elbow[0], r.elbow[1], r.elbow[2]), W = V(...r.wrist[i]), u = E.clone().sub(U), f = W.clone().sub(E), d = f.clone().normalize(), n = V(0, -1, 0); n.addScaledVector(d, -n.dot(d)).normalize(); return { g, U, E, W, u, f, a: u.length(), b: f.length(), d, n, still: frame(d, n), bend: V(g * 0.55, -0.62, -0.5) }; });
     this.knee = [V(0, 0, 0), V(0, 0, 0)]; this.along = [V(0, 0, 1), V(0, 0, 1)]; this.S = { root: [0, 0], side: 0, lean: 0, spine: [0, 0, 0], head: [0, 0, 0], breath: 0 };
@@ -28,7 +29,7 @@ export class Body {
   shoulder(i) { return this.out(this.arms[i].U); }
   // hands: [{p, d, n, loose}] the wrist, where the fingers point and the palm faces, and how far the wrist is left to hang by itself. feet: [{x, y, z, yaw, tip}] the ankle, which way the toes point, and how far they tip up.
   solve(hands, feet) {
-    const S = this.S, u = this.uniforms, r = this.rig; this.chest(); u.breath.value = S.breath; u.lean.value = S.lean; u.tall.value = clamp(S.root[0] / 0.4, 0, 1); u.root.value.set(S.side, ...S.root); u.spine.value.set(...S.spine); u.head.value.set(...S.head);
+    const S = this.S, u = this.uniforms, r = this.rig; this.chest(); u.breath.value = S.breath; u.lean.value = S.lean; u.root.value.set(S.side, ...S.root); u.spine.value.set(...S.spine); u.head.value.set(...S.head);
     hands.forEach((h, i) => {
       const A = this.arms[i], to = this.into(h.p).sub(A.U), far = to.length(), l = clamp(far, Math.abs(A.a - A.b) + 0.02, A.a + A.b - 0.004), dir = to.normalize(), bend = (h.bend ?? A.bend).clone(); bend.addScaledVector(dir, -bend.dot(dir)).normalize();
       const c = clamp((A.a ** 2 + l * l - A.b ** 2) / (2 * A.a * l), -1, 1), E = dir.clone().multiplyScalar(A.a * c).addScaledVector(bend, A.a * Math.sqrt(1 - c * c)), qu = aim(A.u, E), qf = aim(A.f, dir.clone().multiplyScalar(l).sub(E).applyQuaternion(qu.clone().invert()));
@@ -47,20 +48,21 @@ export class Body {
 
 // Bends the skin. p and n are the spot and the way it faces.
 export const FLESH = `
-uniform float breath,lean,tall; /* tall: 1 once they stand, when cloth that was spread over the seat falls in close */ uniform vec3 spine,head,root,joint[16],dangle[6]; uniform vec2 hips,knees,feet; uniform vec4 splay,upper[2],fore[2],hand[2]; in vec3 limb,pose; in vec2 arm,loose; // limb: how much each spot follows the head and each shin; pose: thigh, forearm, foot; arm: upper arm, hand; loose: how far it swings, and with what
+uniform float breath,lean,stands; uniform vec3 spine,head,root,joint[16],dangle[6]; uniform vec2 hips,knees,feet; uniform vec4 splay,upper[2],fore[2],hand[2]; in vec3 limb,pose; in vec2 arm,loose; in vec4 stand; in vec3 standn; float risen; /* stand, standn: how far each spot moves, turns and brightens in the standing shape; risen: how much of it shows */ // limb: how much each spot follows the head and each shin; pose: thigh, forearm, foot; arm: upper arm, hand; loose: how far it swings, and with what
 vec2 spin(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x+s*v.y,c*v.y-s*v.x); }
 vec3 about(vec3 v,vec4 q,float w){ float a=q.w*w,c=cos(a),s=sin(a); return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.-c); }
 void flesh(inout vec3 p,inout vec3 n){
   float X=p.x,y0=p.y,g=X<0.?-1.:1.; int i=X<0.?0:1; if(loose.y>7.5){ i=0; g=-1.; } vec3 J; // what the right hand holds stays with it, even across the middle
+  if(loose.y>.5&&loose.y<1.5) y0=mix(y0,.17,loose.x); // the bag keeps its shape while the back bends
   float k=joint[5].y/.464,up=smoothstep(.15*k,.42*k,y0),trunk=1.-smoothstep(k*.46,k*.58,y0); p.z+=breath*.0065*k*up*trunk; p.y+=breath*.0046*k*up; p.x*=1.+breath*.011*up*trunk*(1.-arm.x);
-  float seat=tall*(1.-smoothstep(0.,.60*k,y0))*(1.-pose.x)*(1.-arm.x); p.z=mix(p.z,joint[0].z+(p.z-joint[0].z)*(p.z<joint[0].z?.76:.72),seat); p.x*=1.-.14*seat; if(loose.y>1.5&&loose.y<3.5){ p.x*=1.-.13*tall; p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*(p.y>joint[0].y?.84:1.10),tall); } // the skirt closes in with it
-  if(loose.y<.5||loose.y>1.5) p.y-=.085*tall*(1.-smoothstep(.0,.20*k,y0))*(1.-pose.x)*(1.-arm.x); // and the coat falls down over it
-  if(pose.x>0.&&p.y>joint[0].y&&loose.y<.5) p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*.74,tall*pose.x*(1.-smoothstep(.26*k,.46*k,p.z-joint[0].z)));
-  if(pose.x>0.&&p.y<joint[0].y) p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*.55,tall*pose.x*(1.-smoothstep(.0,.34*k,p.z-joint[0].z))); // sitting spreads the seat of the trousers; standing, it goes back under the coat
-  if(loose.x>0.){ int c=int(loose.y+.5); vec3 a=dangle[c]*loose.x; J=joint[9+c]; if(c==5){ p.y=mix(p.y+a.z,J.y-.004,a.x); p.x+=a.y; a=vec3(0.); } /* the eyes: closed, and looking aside */ p-=J; p.xz=spin(p.xz,a.y); p.xy=spin(p.xy,a.z); p.yz=spin(p.yz,a.x); p+=J; n.xz=spin(n.xz,a.y); n.xy=spin(n.xy,a.z); n.yz=spin(n.yz,a.x); }
+  // Sitting and standing are two shapes of the same clothes. The hips decide which one the coat shows (it falls as soon as they leave the seat), the knees which one the legs show.
+  bool leg=pose.x>0.&&loose.y<.5; float both=.5*(hips.x+hips.y); risen=stands*mix(max(smoothstep(.12,.88,(lean-both)/1.571),smoothstep(.0,leg?.07:.17,root.y)),smoothstep(.06,.88,(i==0?knees.x:knees.y)/1.488),leg?smoothstep(.23,.39,p.z):0.);
+  float near=loose.y>1.5&&loose.y<3.5?smoothstep(.01,.125,abs(X+stand.x*risen)):1., hip=mix(both,i==0?hips.x:hips.y,near); // where its two halves meet, the skirt follows both legs
+  p+=stand.xyz*risen; n+=standn*risen; if(loose.y<.5&&pose.x<.5){ float in_=.6*risen*(1.-risen)*(1.-smoothstep(.05,.13,y0))*(1.-arm.x)*step(limb.y+limb.z,.001); p.x*=1.-in_; p.z=mix(p.z,-.03,in_); } if(leg){ float in_=.75*risen*(1.-smoothstep(1.,1.45,lean-hip))*(1.-smoothstep(.14,.23,p.z)); p.y=mix(p.y,.035,in_); p.x=mix(p.x,g*.08,in_*.8); } // half way, what is under the skirt stays under it
+  if(loose.x>0.){ int c=int(loose.y+.5); vec3 a=(near<1.?mix(.5*(dangle[2]+dangle[3]),dangle[c],near):dangle[c])*loose.x; if(loose.y>1.5&&loose.y<3.5) a.x*=mix(1.,smoothstep(.3,.6,loose.x),risen); /* standing, a leg pushes the front of the skirt ahead of it; only the back swings free */ J=joint[9+c]; if(c==5){ p.y=mix(p.y+a.z,J.y-.004,a.x); p.x+=a.y; a=vec3(0.); } /* the eyes: closed, and looking aside */ p-=J; p.xz=spin(p.xz,a.y); p.xy=spin(p.xy,a.z); p.yz=spin(p.yz,a.x); p+=J; n.xz=spin(n.xz,a.y); n.xy=spin(n.xy,a.z); n.yz=spin(n.yz,a.x); }
   if(limb.x>0.){ J=joint[4]; vec3 a=head*limb.x; p-=J; p.xz=spin(p.xz,a.x); p.xy=spin(p.xy,a.z); p.yz=spin(p.yz,a.y); p+=J; n.xz=spin(n.xz,a.x); n.xy=spin(n.xy,a.z); n.yz=spin(n.yz,a.y); }
   if(arm.x+pose.y>0.){ J=joint[7+i]; p=about(p-J,hand[i],arm.y)+J; n=about(n,hand[i],arm.y); J=joint[6]*vec3(g,1.,1.); p=about(p-J,fore[i],pose.y)+J; n=about(n,fore[i],pose.y); J=joint[5]*vec3(g,1.,1.); p=about(p-J,upper[i],arm.x)+J; n=about(n,upper[i],arm.x); }
   float w=mix(smoothstep(joint[15].x,joint[15].y,y0),.95,arm.x)*(1.-pose.x); J=joint[3]; p-=J; p.xz=spin(p.xz,spine.y*w); p.xy=spin(p.xy,spine.z*w); p.yz=spin(p.yz,spine.x*w); p+=J; n.xz=spin(n.xz,spine.y*w); n.xy=spin(n.xy,spine.z*w); n.yz=spin(n.yz,spine.x*w);
-  float a=(i==0?feet.x:feet.y)*pose.z,b=limb.y*knees.x+limb.z*knees.y,t=mix(lean,i==0?hips.x:hips.y,pose.x); J=joint[2]; p.yz=spin(p.yz-J.yz,a)+J.yz; J=joint[1]; p.yz=spin(p.yz-J.yz,b)+J.yz; J=joint[0]*vec3(g,1.,1.); p-=J; p.yz=spin(p.yz,t); n.yz=spin(n.yz,a+b+t);
-  vec2 s=(i==0?splay.xz:splay.yw)*pose.x; p.xy=spin(p.xy,s.x); p.xz=spin(p.xz,s.y); n.xy=spin(n.xy,s.x); n.xz=spin(n.xz,s.y); p+=J+root;
+  float a=(i==0?feet.x:feet.y)*pose.z,b=limb.y*knees.x+limb.z*knees.y,t=mix(lean,hip,pose.x); J=joint[2]; p.yz=spin(p.yz-J.yz,a)+J.yz; J=joint[1]; p.yz=spin(p.yz-J.yz,b)+J.yz; J=joint[0]*vec3(g,1.,1.); p-=J; p.yz=spin(p.yz,t); n.yz=spin(n.yz,a+b+t);
+  vec2 s=mix(.5*(splay.xz+splay.yw),i==0?splay.xz:splay.yw,near)*pose.x; p.xy=spin(p.xy,s.x); p.xz=spin(p.xz,s.y); n.xy=spin(n.xy,s.x); n.xz=spin(n.xz,s.y); p+=J+root;
 }`;

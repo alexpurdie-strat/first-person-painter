@@ -65,7 +65,11 @@ export class ColorPass {
       return new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3, defines: live.defines ?? {}, side: live.uniforms ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...this.shared, ...this.view, ground: { value: +ground }, map: { value: map }, paper: { value: paper }, ...live.uniforms },
         vertexShader: `in vec4 color; out vec3 vN,vP,vR; out vec2 vT; out float vA; ${LIVE}
-          void main(){ vN=turned(normal); vT=uv; vR=position; vP=live(position); vA=color.r; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
+          void main(){ vN=turned(normal); vT=uv; vR=position; vP=live(position); vA=color.r;
+#ifdef SITTER
+          vA=clamp(vA+stand.w*(stand.w<0.?risen*risen*risen*risen:risen),0.,1.);
+#endif
+          gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
         fragmentShader: `precision highp float;
           in vec3 vN,vP,vR; in vec2 vT;
 #ifdef TINT
