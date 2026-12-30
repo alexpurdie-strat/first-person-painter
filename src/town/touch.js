@@ -2,20 +2,21 @@
 //   1. Tap a place and you stroll there. Tap a page, a bench or a crate and you go up to it.
 //   2. The walking thumb walks; alone, it also steers, so a single thumb can go anywhere.
 //   3. The other thumb looks: the view follows it exactly, and glides a little when it lets go.
-// A shaded ring stands round each thumb, wherever it comes down. Nothing is fixed to the screen.
+// Walking comes first: a large shaded ring stands round that thumb wherever it comes down, and it has the larger share of the screen. Looking is second, and shows nothing.
 import * as THREE from 'three';
 import { Plan } from './plan.js';
 
-export const RING = 52; // how far the walking thumb leans for a full step, in screen points
-const TAP = 14, BRIEF = 300, SLOW = 700, /* a careful press is still a tap, if it stays put */ HURRY = 1.35, REST = 0.14, BODY = 0.34, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+export const RING = 52; // how far the walking thumb leans for a full step, in screen points (the ring is drawn larger than this)
+const SHARE = 0.6, /* of the screen's width is for walking */ TAP = 14, BRIEF = 300, SLOW = 700, /* a careful press is still a tap, if it stays put */ HURRY = 1.35, REST = 0.14, BODY = 0.34, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const HANDS = 'watercolor-hands', KNOWN = 'watercolor-moves', read = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* private window */ } };
 
 export class Touch {
   // g: what the game lends it. S, eye, sitter; plan(), walking(), coloring(); turn(dx, dy), choose(page), jump(), block(x, z), pages(), depth(x, y), high(solid)
   constructor(g) {
     Object.assign(this, { g, fingers: new Map(), spin: [0, 0], solo: 1, way: null, seeking: null, facing: null, lean: 0, idle: 9, perch: null, felt: 0, left: read(HANDS) === 'left' });
-    const $ = (id) => document.getElementById(id); this.ring = $('stick0'); this.dot = $('stick1'); this.dab = $('dab'); this.ghosts = [$('ghost0'), $('ghost1')]; this.known = new Set((read(KNOWN) ?? '').split(' ').filter(Boolean));
+    const $ = (id) => document.getElementById(id); this.ring = $('stick'); this.dab = $('dab'); this.ghost = $('ghost'); this.known = new Set((read(KNOWN) ?? '').split(' ').filter(Boolean));
     addEventListener('pointerdown', (e) => this.down(e)); addEventListener('pointermove', (e) => this.move(e)); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.up(e, t === 'pointerup'));
+    document.body.classList.toggle('lefty', this.left);
     // A drag that began on a prompt is a drag, not a press of it.
     addEventListener('click', (e) => { if (this.dragged && e.timeStamp - this.dragged < 400) { e.stopPropagation(); e.preventDefault(); } this.dragged = 0; }, { capture: true });
     // Phones have gestures of their own: swiping back from the edge, pulling to reload, zooming. Not while you play.
@@ -24,12 +25,12 @@ export class Touch {
   let_go() { this.fingers.clear(); this.spin = [0, 0]; this.stop(); this.rings(); }
   get walker() { return [...this.fingers.values()].find((f) => f.role === 'walk' && (!f.el || f.far > TAP)); }
   get looker() { return [...this.fingers.values()].find((f) => f.role === 'look' && (!f.el || f.far > TAP)); }
-  hand(left) { this.left = left; keep(HANDS, left ? 'left' : ''); }
+  hand(left) { this.left = left; keep(HANDS, left ? 'left' : ''); document.body.classList.toggle('lefty', left); }
 
   // ---------- fingers ----------
   down(e) {
     if (e.pointerType !== 'touch') return; const { g } = this, el = e.target === g.canvas ? null : e.target.closest?.('#arch, #act'); if (!el && e.target !== g.canvas) return; g.touched(); if (g.coloring() || g.shut()) return; /* the brush has it, or it closed something that was open */
-    const x = e.clientX, y = e.clientY, l = [...this.fingers.values()], side = (x < innerWidth * 0.48) !== this.left, low = y > innerHeight * 0.3, role = side && low && !l.some((f) => f.role === 'walk') ? 'walk' : !l.some((f) => f.role === 'look') ? 'look' : 'spare';
+    const x = e.clientX, y = e.clientY, l = [...this.fingers.values()], side = (this.left ? innerWidth - x : x) < innerWidth * SHARE, low = y > innerHeight * 0.3, leaf = g.S.near && !el && y < innerHeight * 0.62 && this.page(this.ray(x, y))?.o === g.S.near, /* a finger on the page before you is there to turn it */ role = side && low && !leaf && !l.some((f) => f.role === 'walk') ? 'walk' : !l.some((f) => f.role === 'look') ? 'look' : 'spare';
     this.fingers.set(e.pointerId, { role, el, x0: x, y0: y, x, y, X: x, Y: y, far: 0, t: e.timeStamp, last: e.timeStamp, v: [0, 0], yaw: g.S.yaw, pitch: g.S.pitch }); if (role === 'look') this.spin = [0, 0]; this.rings();
   }
   move(e) {
@@ -113,13 +114,13 @@ export class Touch {
 
   // ---------- what you see of it ----------
   rings() {
-    const on = this.g.walking() && !this.g.S.big, w = on && this.walker, l = on && this.looker; this.ring.classList.toggle('on', !!w); this.dot.classList.toggle('on', !!l);
-    if (w) { const x = (w.X - w.x) / RING, y = (w.Y - w.y) / RING, d = Math.hypot(x, y), k = d > 1 ? 1 / d : 1; this.ring.classList.toggle('fast', d > 1.12); this.ring.style.transform = `translate(${w.x}px, ${w.y}px)`; this.ring.firstElementChild.style.transform = `translate(${x * k * RING}px, ${y * k * RING}px)`; } if (l) this.dot.style.transform = `translate(${l.X}px, ${l.Y}px)`; if (l && l.far > 60) this.learn('look');
+    const on = this.g.walking() && !this.g.S.big, w = on && this.walker, l = on && this.looker; this.ring.classList.toggle('on', !!w);
+    if (w) { const x = (w.X - w.x) / RING, y = (w.Y - w.y) / RING, d = Math.hypot(x, y), k = d > 1 ? 1 / d : 1; this.ring.classList.toggle('fast', d > 1.12); this.ring.style.transform = `translate(${w.x}px, ${w.y}px)`; this.ring.firstElementChild.style.transform = `translate(${x * k * RING}px, ${y * k * RING}px)`; } if (l && l.far > 60) this.learn('look');
   }
   // A dab of wet paint where you are headed.
   mark() { const a = this.at, { eye } = this.g; if (!a) return this.dab.classList.remove('on'); const v = new THREE.Vector3(a.x, a.y + 0.02, a.z), d = v.distanceTo(eye.position); v.project(eye); const ok = v.z < 1 && d > 1.2; this.dab.classList.toggle('on', ok); if (ok) this.dab.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) scale(${clamp(5.5 / d, 0.3, 1.3)})`; }
-  // The first time, two pale rings show where thumbs go. Each leaves once you have done it.
+  // The first time, one pale ring shows where the walking thumb goes. It leaves once you have walked.
   learn(what) { if (this.known.has(what)) return; this.known.add(what); keep(KNOWN, [...this.known].join(' ')); }
   forget() { this.shown = 0; this.asked = true; this.known.clear(); keep(KNOWN, ''); }
-  coach() { const { S } = this.g; let on = S.touch && this.g.walking() && !this.g.sitter.on && !S.big && (!S.near || this.asked) && !this.way && !this.seeking && !document.body.classList.contains('menu'); if (on && this.known.size) { this.shown = (this.shown ?? 0) + 1 / 60; if (this.shown > 14) { this.learn('walk'); this.learn('look'); this.learn('tap'); this.asked = on = false; } } /* you get about well enough without: it stops asking */ for (const [i, el] of this.ghosts.entries()) { const what = (i === 0) !== this.left ? 'walk' : 'look'; el.lastElementChild.textContent = what === 'walk' ? 'Walk' : 'Look'; el.classList.toggle('on', on && !this.known.has(what) && !(what === 'walk' ? this.walker : this.looker)); } return on && !this.known.has('tap') && !(this.known.has('walk') && this.known.has('look')); }
+  coach() { const { S } = this.g; let on = S.touch && this.g.walking() && !this.g.sitter.on && !S.big && (!S.near || this.asked) && !this.way && !this.seeking && !document.body.classList.contains('menu'); if (on && this.known.size) { this.shown = (this.shown ?? 0) + 1 / 60; if (this.shown > 14) { this.learn('walk'); this.learn('look'); this.learn('tap'); this.asked = on = false; } } /* you get about well enough without: it stops asking */ this.ghost.classList.toggle('on', on && !this.known.has('walk') && !this.walker); return on && !this.known.has('tap') && !(this.known.has('walk') && this.known.has('look')); }
 }
