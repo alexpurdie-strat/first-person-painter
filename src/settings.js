@@ -52,7 +52,7 @@ export const settings = {
     back: 1.55, behind: 36, above: 0.17, tilt: 4, // once settled: metres away, the angle, height above their head, degrees down
     yaw: 20, pitch: 9, look: 1, // how far you can glance around, in degrees, and how readily
     zoom: 1.35, down: 1.3, up: 1.15, settle: 2.8, home: 0.9, // seconds: the pull back, sitting, standing, drifting round to the view, and back to your own eyes
-    dip: 0.32, paint: 0.7, // seconds to fade through paper (only when less motion is asked for), and for your painter to be drawn and colored
+    dip: 0.32, paint: 0.6, // seconds to fade through paper (only when less motion is asked for), and for your painter to be drawn and colored
   },
   held: { // the brush in your hand
     trail: 0.07,         // how far the tip lags behind your movement

@@ -89,7 +89,7 @@ export class ColorPass {
             float l=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 u=s.xy*2048.+vec2(x,y)*.9-.5, f=fract(u); ivec2 i=ivec2(floor(u));
               vec4 d=step(s.z-.0006,vec4(texelFetch(shadow,i,0).r,texelFetch(shadow,i+ivec2(1,0),0).r,texelFetch(shadow,i+ivec2(0,1),0).r,texelFetch(shadow,i+ivec2(1,1),0).r));
               l+=mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y); } return l/9.; }
-#if defined(BIRD) || defined(HELD) || defined(SITTER) || defined(PET) || defined(KOI)
+#if defined(BIRD) || defined(HELD) || (defined(SITTER)&&!defined(ROOMED)) || defined(PET) || defined(KOI)
           #define HERE vec4(0.,0.,90.,1.) // moving things carry their own paint, never the page's
 #else
           #define HERE vec4(vP,1.)

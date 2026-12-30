@@ -110,7 +110,7 @@ def iron(seed):
 def flat(h):
     r=np.random.RandomState(5); return pack(np.clip(hx(h)*(1+(fbm(r,8,8,4)[...,None]-.5)*.05),0,1),np.zeros((P,P)))
 TEX={ # name: (image, metres per tile)
- "plaster_ochre":(lambda:plaster(1,"EDAE3C","8E4F3E"),4.2),"plaster_blush":(lambda:plaster(2,"E98F78","8A4468"),4.2),"plaster_cream":(lambda:plaster(3,"F3DDA4","8F7690"),4.2),
+ "plaster_ochre":(lambda:plaster(1,"EDAE3C","8E4F3E"),4.2),"plaster_blush":(lambda:plaster(2,"E98F78","8A4468"),4.2),"plaster_pink":(lambda:plaster(58,"F9B2C1","B26A8E"),4.2),"plaster_cream":(lambda:plaster(3,"F3DDA4","8F7690"),4.2),
  "roof_terracotta":(lambda:roof(4,"D2552F","6E2540"),2.6),"roof_teal":(lambda:roof(5,"2C8C8C","173F5C"),2.6),
  "wood_bare":(lambda:wood(6,"9A6238","4A2A35",False),1.),"wood_teal":(lambda:wood(7,"2C8C8C","173F5C"),1.),"wood_green":(lambda:wood(8,"66805A","2C4444"),.9),"wood_red":(lambda:wood(17,"D2552F","6E2540"),1.),
  "stone":(lambda:stones(9,"B3A78F","4F4C6E",5,8,.30,1,"C98F5E"),2.4),"stone_light":(lambda:stones(21,"E9D7AC","83708C",4,5,.2,1,"DDB07C"),3.),"cobble":(lambda:stones(10,"CDB088","5F4F70",8,8,.62,0,"C77F5A"),2.1),

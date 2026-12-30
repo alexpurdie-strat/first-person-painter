@@ -1,3 +1,4 @@
+import { FLESH } from './body.js';
 // On the page, everything this side of a plane is left out, except the ground. (0,0,0,1) keeps everything.
 export const CLIP = { value: null }, isGround = (name) => /grass|cobble|floor|sand|water/.test(name ?? '');
 export const clipped = /* glsl */`uniform vec4 clip; uniform float ground; void trimPage(vec3 p){ if(ground<.5&&dot(clip,vec4(p,1.))<0.) discard; }`;
@@ -30,13 +31,7 @@ uniform float swim; in vec3 limb;
 in vec3 tint; out vec3 vTint;
 #endif
 #ifdef SITTER
-uniform vec2 head,legs,hips,knees,feet,root; uniform float breath,lean,tall; uniform vec3 spine; uniform vec4 sleeves; uniform mat3 arms[2]; in vec3 limb,pose; in float arm; // limb: how much each spot follows the head and each shin; pose: thigh, forearm, foot
-vec2 spin(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x+s*v.y,c*v.y-s*v.x); }
-const vec2 HIP=vec2(.088,-.02), KNEE=vec2(.088,.455), ANKLE=vec2(-.42,.497); // seen from the side: height, then forward
-float each(vec2 v,float x){ return x<0.?v.x:v.y; }
-// The back bends a little more the higher you go, so hands in the lap stay put while the shoulders move. spine: forward, round, sideways.
-float along(float y){ return mix(smoothstep(.06,.52,y),.95,arm*tall)*(1.-pose.x); }
-float bent(float x){ return limb.y*(legs.x+knees.x)+limb.z*(legs.y+knees.y); }
+${FLESH}
 #endif
 #ifdef HELD
 uniform vec3 lean; in float soft; // bristles bend sideways, and shorten as they do
@@ -53,12 +48,7 @@ vec3 live(vec3 p){
   p.x+=sin(swim-p.z*-9.)*.050*(.12+limb.x); p=(modelMatrix*vec4(p,1.)).xyz;
 #endif
 #ifdef SITTER
-  float up=smoothstep(.15,.42,p.y), w=along(p.y); p.z+=breath*.0055*up*(1.-smoothstep(.46,.58,p.y)); p.y+=breath*.0042*up; p.x*=1.+breath*.010*up*(1.-smoothstep(.46,.56,p.y));
-  p.xz=spin(p.xz,head.x*limb.x); p.yz=spin(p.yz-vec2(.62,0.),head.y*limb.x)+vec2(.62,0.);
-  float X=p.x; vec3 E=vec3(sign(X)*.243,.284,-.036), U=vec3(sign(X)*.142,.464,-.022); p=mix(p,E+(X<0.?arms[0]:arms[1])*(p-E),pose.y);
-  p-=U; p.yz=spin(p.yz,each(sleeves.xy,X)*arm); p.xy=spin(p.xy,each(sleeves.zw,X)*arm); p+=U;
-  vec3 B=vec3(0.,.08,-.02); p-=B; p.xz=spin(p.xz,spine.y*w); p.xy=spin(p.xy,spine.z*w); p.yz=spin(p.yz,spine.x*w); p+=B;
-  p.yz=spin(p.yz-ANKLE,each(feet,X)*pose.z)+ANKLE; p.yz=spin(p.yz-KNEE,bent(X))+KNEE; p.yz=spin(p.yz-HIP,mix(lean,each(hips,X),pose.x))+HIP+root; p=(modelMatrix*vec4(p,1.)).xyz;
+  vec3 n_=vec3(0.); flesh(p,n_); p=(modelMatrix*vec4(p,1.)).xyz;
 #endif
 #ifdef HELD
   p+=lean*soft; p.y-=dot(lean,lean)*soft*.9; p=(modelMatrix*vec4(p,1.)).xyz;
@@ -77,7 +67,7 @@ vec3 live(vec3 p){
   return p; }
 vec3 turned(vec3 n){
 #ifdef SITTER
-  float X=position.x; n.xz=spin(n.xz,head.x*limb.x); n.yz=spin(n.yz,head.y*limb.x); n=mix(n,(X<0.?arms[0]:arms[1])*n,pose.y); float w=along(position.y); n.yz=spin(n.yz,each(sleeves.xy,X)*arm); n.xy=spin(n.xy,each(sleeves.zw,X)*arm); n.xz=spin(n.xz,spine.y*w); n.xy=spin(n.xy,spine.z*w); n.yz=spin(n.yz,spine.x*w); n.yz=spin(n.yz,each(feet,X)*pose.z+bent(X)+mix(lean,each(hips,X),pose.x));
+  vec3 p_=position; flesh(p_,n);
 #endif
 #ifdef PET
   n.xz=spin(n.xz,head.x*limb.x); n.yz=spin(n.yz,head.y*limb.x);

@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+
+// A body made of joints. You say where the hips, back, head, hands and feet should be; the elbows and knees find their
+// own way there, the wrists turn to suit, and whatever hangs loose (scarf, hair, bag, hem) follows a moment late.
+// Everything is in the body's own space: x to their left, y up, z ahead, from the point where they meet the seat. 0 is their right side, 1 their left.
+const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), turn = (x, y, z, a) => Q().setFromAxisAngle(V(x, y, z), a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const PAINTER = {
+  hip: [0.10, 0.088, -0.02], knee: [0.12, 0.088, 0.455], ankle: [0.122, -0.42, 0.497], sole: 0.096, waist: [0, 0.08, -0.02], neck: [0, 0.62, 0],
+  shoulder: [0.142, 0.464, -0.022], elbow: [0.243, 0.284, -0.036], wrist: [[-0.151, 0.231, 0.209], [0.127, 0.216, 0.228]],
+  loose: [[0.04, 0.60, -0.15], [0.18, 0.33, -0.08], [0, 0.088, -0.02], [0, 0.088, -0.02], [0, 0.80, 0.03], [0, 0.779, 0.142]], // where the scarf's tail, the bag, each half of the hem and the hair hang from; and the eyes
+  rise: [0.06, 0.52], // the back bends between these heights
+};
+export const skeleton = (r) => { const thigh = Math.hypot(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin = Math.hypot(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]); return { ...r, thigh, shin, thigh0: Math.atan2(r.knee[1] - r.hip[1], r.knee[2] - r.hip[2]), shin0: Math.atan2(r.ankle[1] - r.knee[1], r.ankle[2] - r.knee[2]), tall: r.sole + thigh + shin - 0.004 }; };
+const frame = (d, n) => { const z = d.clone().normalize(), x = n.clone().cross(z).normalize(), y = z.clone().cross(x); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }; // which way the fingers point, and which way the palm faces
+const aim = (a, b) => Q().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
+
+export class Body {
+  constructor(rig = PAINTER) {
+    const r = this.rig = skeleton(rig), arr = (n, f) => ({ value: [...Array(n)].map(f) }); this.uniforms = { breath: { value: 0 }, tall: { value: 0 }, lean: { value: 0 }, root: { value: V(0, 0, 0) }, spine: { value: V(0, 0, 0) }, head: { value: V(0, 0, 0) }, hips: { value: new THREE.Vector2() }, knees: { value: new THREE.Vector2() }, feet: { value: new THREE.Vector2() }, splay: { value: new THREE.Vector4() },
+      upper: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), fore: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), hand: arr(2, () => new THREE.Vector4(1, 0, 0, 0)), dangle: arr(6, () => V(0, 0, 0)), joint: { value: [r.hip, r.knee, r.ankle, r.waist, r.neck, r.shoulder, r.elbow, ...r.wrist, ...r.loose, [...r.rise, 0]].map((v) => V(...v)) } };
+    this.arms = [0, 1].map((i) => { const g = i ? 1 : -1, U = V(g * r.shoulder[0], r.shoulder[1], r.shoulder[2]), E = V(g * r.elbow[0], r.elbow[1], r.elbow[2]), W = V(...r.wrist[i]), u = E.clone().sub(U), f = W.clone().sub(E), d = f.clone().normalize(), n = V(0, -1, 0); n.addScaledVector(d, -n.dot(d)).normalize(); return { g, U, E, W, u, f, a: u.length(), b: f.length(), d, n, still: frame(d, n), bend: V(g * 0.55, -0.62, -0.5) }; });
+    this.knee = [V(0, 0, 0), V(0, 0, 0)]; this.along = [V(0, 0, 1), V(0, 0, 1)]; this.S = { root: [0, 0], side: 0, lean: 0, spine: [0, 0, 0], head: [0, 0, 0], breath: 0 };
+  }
+  // The chest moves as one piece above the waist: from its resting place to where it is now, and back.
+  chest() { const S = this.S, r = this.rig, w = 0.95, [x, y, z] = S.spine; this.Qs = turn(1, 0, 0, -x * w).multiply(turn(0, 0, 1, -z * w)).multiply(turn(0, 1, 0, y * w)); this.Ql = turn(1, 0, 0, -S.lean); this.Qc = this.Ql.clone().multiply(this.Qs); this.B = V(...r.waist); this.H = V(0, r.hip[1], r.hip[2]); }
+  out(p) { return p.clone().sub(this.B).applyQuaternion(this.Qs).add(this.B).sub(this.H).applyQuaternion(this.Ql).add(this.H).add(V(this.S.side, ...this.S.root)); }
+  into(p) { return p.clone().sub(V(this.S.side, ...this.S.root)).sub(this.H).applyQuaternion(this.Ql.clone().invert()).add(this.H).sub(this.B).applyQuaternion(this.Qs.clone().invert()).add(this.B); }
+  shoulder(i) { return this.out(this.arms[i].U); }
+  // hands: [{p, d, n, loose}] the wrist, where the fingers point and the palm faces, and how far the wrist is left to hang by itself. feet: [{x, y, z, yaw, tip}] the ankle, which way the toes point, and how far they tip up.
+  solve(hands, feet) {
+    const S = this.S, u = this.uniforms, r = this.rig; this.chest(); u.breath.value = S.breath; u.lean.value = S.lean; u.tall.value = clamp(S.root[0] / 0.4, 0, 1); u.root.value.set(S.side, ...S.root); u.spine.value.set(...S.spine); u.head.value.set(...S.head);
+    hands.forEach((h, i) => {
+      const A = this.arms[i], to = this.into(h.p).sub(A.U), far = to.length(), l = clamp(far, Math.abs(A.a - A.b) + 0.02, A.a + A.b - 0.004), dir = to.normalize(), bend = (h.bend ?? A.bend).clone(); bend.addScaledVector(dir, -bend.dot(dir)).normalize();
+      const c = clamp((A.a ** 2 + l * l - A.b ** 2) / (2 * A.a * l), -1, 1), E = dir.clone().multiplyScalar(A.a * c).addScaledVector(bend, A.a * Math.sqrt(1 - c * c)), qu = aim(A.u, E), qf = aim(A.f, dir.clone().multiplyScalar(l).sub(E).applyQuaternion(qu.clone().invert()));
+      const held = this.Qc.clone().multiply(qu).multiply(qf), want = frame(h.d, h.n).multiply(A.still.clone().invert()), qh = held.invert().multiply(want); if (h.loose) qh.slerp(Q(), h.loose);
+      const s = V(qh.x, qh.y, qh.z).dot(A.d), roll = Q().set(A.d.x * s, A.d.y * s, A.d.z * s, qh.w); if (roll.length() < 1e-4) roll.identity(); else roll.normalize(); if (roll.w < 0) roll.set(-roll.x, -roll.y, -roll.z, -roll.w); const some = Q().slerp(roll, 0.62); qf.multiply(some); qh.premultiply(some.invert()); // most of a turned palm comes from the forearm
+      for (const [q, id, most] of [[qu, 'upper', 3], [qf, 'fore', 3], [qh, 'hand', 1.35]]) { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const a = 2 * Math.acos(Math.min(1, q.w)), n = Math.hypot(q.x, q.y, q.z); if (n < 1e-5) u[id].value[i].set(1, 0, 0, 0); else u[id].value[i].set(q.x / n, q.y / n, q.z / n, Math.min(a, most)); }
+    });
+    feet.forEach((f, i) => {
+      const g = i ? 1 : -1, x = f.x - g * r.hip[0] - S.side, y = f.y - r.hip[1] - S.root[0], z = f.z - r.hip[2] - S.root[1], yaw = f.yaw ?? 0, c = Math.cos(yaw), s = Math.sin(yaw), X = x * c - z * s - g * (r.ankle[0] - r.hip[0]), Z = x * s + z * c, tilt = Math.atan2(-X, -y), Y = -Math.hypot(X, y);
+      let d = Math.hypot(Y, Z); const most = r.thigh + r.shin - 0.002; d = Math.min(d, most); const line = Math.atan2(Y, Z), thigh = line + Math.acos(clamp((r.thigh ** 2 + d * d - r.shin ** 2) / (2 * r.thigh * d), -1, 1)), ky = Math.sin(thigh) * r.thigh, kz = Math.cos(thigh) * r.thigh, shin = Math.atan2(Math.sin(line) * d - ky, Math.cos(line) * d - kz), set = (n, v) => u[n].value.setComponent(i, v), a = thigh - r.thigh0, b = shin - r.shin0;
+      set('hips', a); set('knees', b - a); set('feet', -b + (f.tip ?? 0)); u.splay.value.setComponent(i, tilt); u.splay.value.setComponent(2 + i, yaw);
+      const at = (y, z) => V(Math.sin(-tilt) * -y, Math.cos(tilt) * y, z).applyAxisAngle(V(0, 1, 0), yaw); this.along[i].copy(at(Math.sin(thigh), Math.cos(thigh))); this.knee[i].copy(this.along[i]).multiplyScalar(r.thigh).add(V(g * r.hip[0] + S.side, r.hip[1] + S.root[0], r.hip[2] + S.root[1]));
+    });
+  }
+}
+
+// Bends the skin. p and n are the spot and the way it faces.
+export const FLESH = `
+uniform float breath,lean,tall; /* tall: 1 once they stand, when cloth that was spread over the seat falls in close */ uniform vec3 spine,head,root,joint[16],dangle[6]; uniform vec2 hips,knees,feet; uniform vec4 splay,upper[2],fore[2],hand[2]; in vec3 limb,pose; in vec2 arm,loose; // limb: how much each spot follows the head and each shin; pose: thigh, forearm, foot; arm: upper arm, hand; loose: how far it swings, and with what
+vec2 spin(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x+s*v.y,c*v.y-s*v.x); }
+vec3 about(vec3 v,vec4 q,float w){ float a=q.w*w,c=cos(a),s=sin(a); return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.-c); }
+void flesh(inout vec3 p,inout vec3 n){
+  float X=p.x,y0=p.y,g=X<0.?-1.:1.; int i=X<0.?0:1; if(loose.y>7.5){ i=0; g=-1.; } vec3 J; // what the right hand holds stays with it, even across the middle
+  float k=joint[5].y/.464,up=smoothstep(.15*k,.42*k,y0),trunk=1.-smoothstep(k*.46,k*.58,y0); p.z+=breath*.0065*k*up*trunk; p.y+=breath*.0046*k*up; p.x*=1.+breath*.011*up*trunk*(1.-arm.x);
+  float seat=tall*(1.-smoothstep(0.,.60*k,y0))*(1.-pose.x)*(1.-arm.x); p.z=mix(p.z,joint[0].z+(p.z-joint[0].z)*(p.z<joint[0].z?.76:.72),seat); p.x*=1.-.14*seat; if(loose.y>1.5&&loose.y<3.5){ p.x*=1.-.13*tall; p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*(p.y>joint[0].y?.84:1.10),tall); } // the skirt closes in with it
+  if(loose.y<.5||loose.y>1.5) p.y-=.085*tall*(1.-smoothstep(.0,.20*k,y0))*(1.-pose.x)*(1.-arm.x); // and the coat falls down over it
+  if(pose.x>0.&&p.y>joint[0].y&&loose.y<.5) p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*.74,tall*pose.x*(1.-smoothstep(.26*k,.46*k,p.z-joint[0].z)));
+  if(pose.x>0.&&p.y<joint[0].y) p.y=mix(p.y,joint[0].y+(p.y-joint[0].y)*.55,tall*pose.x*(1.-smoothstep(.0,.34*k,p.z-joint[0].z))); // sitting spreads the seat of the trousers; standing, it goes back under the coat
+  if(loose.x>0.){ int c=int(loose.y+.5); vec3 a=dangle[c]*loose.x; J=joint[9+c]; if(c==5){ p.y=mix(p.y+a.z,J.y-.004,a.x); p.x+=a.y; a=vec3(0.); } /* the eyes: closed, and looking aside */ p-=J; p.xz=spin(p.xz,a.y); p.xy=spin(p.xy,a.z); p.yz=spin(p.yz,a.x); p+=J; n.xz=spin(n.xz,a.y); n.xy=spin(n.xy,a.z); n.yz=spin(n.yz,a.x); }
+  if(limb.x>0.){ J=joint[4]; vec3 a=head*limb.x; p-=J; p.xz=spin(p.xz,a.x); p.xy=spin(p.xy,a.z); p.yz=spin(p.yz,a.y); p+=J; n.xz=spin(n.xz,a.x); n.xy=spin(n.xy,a.z); n.yz=spin(n.yz,a.y); }
+  if(arm.x+pose.y>0.){ J=joint[7+i]; p=about(p-J,hand[i],arm.y)+J; n=about(n,hand[i],arm.y); J=joint[6]*vec3(g,1.,1.); p=about(p-J,fore[i],pose.y)+J; n=about(n,fore[i],pose.y); J=joint[5]*vec3(g,1.,1.); p=about(p-J,upper[i],arm.x)+J; n=about(n,upper[i],arm.x); }
+  float w=mix(smoothstep(joint[15].x,joint[15].y,y0),.95,arm.x)*(1.-pose.x); J=joint[3]; p-=J; p.xz=spin(p.xz,spine.y*w); p.xy=spin(p.xy,spine.z*w); p.yz=spin(p.yz,spine.x*w); p+=J; n.xz=spin(n.xz,spine.y*w); n.xy=spin(n.xy,spine.z*w); n.yz=spin(n.yz,spine.x*w);
+  float a=(i==0?feet.x:feet.y)*pose.z,b=limb.y*knees.x+limb.z*knees.y,t=mix(lean,i==0?hips.x:hips.y,pose.x); J=joint[2]; p.yz=spin(p.yz-J.yz,a)+J.yz; J=joint[1]; p.yz=spin(p.yz-J.yz,b)+J.yz; J=joint[0]*vec3(g,1.,1.); p-=J; p.yz=spin(p.yz,t); n.yz=spin(n.yz,a+b+t);
+  vec2 s=(i==0?splay.xz:splay.yw)*pose.x; p.xy=spin(p.xy,s.x); p.xz=spin(p.xz,s.y); n.xy=spin(n.xy,s.x); n.xz=spin(n.xz,s.y); p+=J+root;
+}`;

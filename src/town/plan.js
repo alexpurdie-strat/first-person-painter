@@ -6,6 +6,9 @@ const joints = (p, w) => [{ x: 0, z: 0, d: [0, 1], w: w[0] }, ...p.ways.map((e, 
 export class Plan {
   constructor(seed = 1, first) { this.seed = seed; this.r = rng(seed * 31 + 5); const c = Object.keys(PIECES).filter((k) => PIECES[k].tier === 0); let id = first ?? c[Math.floor(this.r() * c.length)], p, n = 0; do p = make(id, seed * 101 + n++); while ((!sound(p) || p.ways.length < 2) && n < 40); p.realm ??= STARTS[id]; this.list = []; this.add(p, { x: 0, z: 0, dx: Math.sin(seed * 2.4), dz: Math.cos(seed * 2.4), f: 1, y: 0 }, null); }
   get count() { return this.list.filter((q) => q.p.id !== 'lane').length; }
+  // Is the pink house already somewhere? And how many houses can be gone into so far.
+  get pink() { return this.list.some((q) => q.p.rooms?.some((o) => o.pink)); }
+  get indoors() { return this.list.reduce((n, q) => n + (q.p.rooms?.length ?? 0), 0); }
   // local to world and back
   static to(q, x, z) { const u = x * q.f; return [q.x - u * q.dz + z * q.dx, q.z + u * q.dx + z * q.dz]; }
   static from(q, X, Z) { const a = X - q.x, b = Z - q.z; return [(-a * q.dz + b * q.dx) * q.f, a * q.dx + b * q.dz]; }
